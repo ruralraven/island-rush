@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Island Rush" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#00b4d8" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="description" content="Island Rush: a free roam 3D island. Walk, drive, sail and fly." />
+  <title>Island Rush</title>
+  <link rel="icon" type="image/png" href="icons/favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div id="app">
+  <canvas id="c"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="hud-left">
+      <div class="chip" id="money">$<span id="money-n">0</span></div>
+      <div id="money-pop" class="hidden"></div>
+      <div id="wanted"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+      <div class="chip small" id="star-chip">🌟 <span id="star-n">0/0</span></div>
+      <div id="hide-meter" class="meter hidden"><div class="meter-label">Hide! Stay out of sight to lose a star</div><div class="bar"><div class="fill" id="hide-fill"></div></div></div>
+      <div id="bust-meter" class="meter hidden"><div class="meter-label">The police are catching you! Move!</div><div class="bar"><div class="fill bust" id="bust-fill"></div></div></div>
+    </div>
+    <div id="banner" class="hidden"><div id="banner-title"></div><div id="banner-goal"></div><div id="banner-time"></div></div>
+    <div id="hud-right">
+      <canvas id="minimap" width="200" height="200"></canvas>
+      <div id="hud-btns">
+        <button type="button" class="round" id="b-map" title="Map (M)">🗺️</button>
+        <button type="button" class="round" id="b-day" title="Day or night">🌙</button>
+        <button type="button" class="round" id="b-mute" title="Sound (N)">🔊</button>
+        <button type="button" class="round" id="b-pause" title="Pause (P)">⏸</button>
+      </div>
+    </div>
+    <div id="veh-chip" class="hidden"><div id="veh-name"></div><div id="veh-speed"><span id="speed-n">0</span> mph</div><div class="bar nitro"><div class="fill" id="nitro-fill"></div></div></div>
+    <div id="hold" class="meter hidden"><div class="meter-label" id="hold-label"></div><div class="bar"><div class="fill money" id="hold-fill"></div></div></div>
+    <div id="prompt" class="hidden"></div>
+    <div id="toast" class="hidden"></div>
+    <div id="big" class="hidden"><div id="big-a"></div><div id="big-b"></div></div>
+  </div>
+
+  <div id="touch" class="hidden">
+    <div id="joy-base"><div id="joy-knob"></div></div>
+    <div id="t-right">
+      <button type="button" class="tb small" id="t-horn">📣</button>
+      <button type="button" class="tb" id="t-enter">Hop in</button>
+      <button type="button" class="tb" id="t-boost">Run</button>
+      <button type="button" class="tb big" id="t-jump">Jump</button>
+      <button type="button" class="tb hidden" id="t-down">Down</button>
+      <button type="button" class="tb big hidden" id="t-up">Up</button>
+    </div>
+  </div>
+
+  <div id="loading" class="screen">
+    <div class="panel center">
+      <h1 class="logo">ISLAND<br>RUSH</h1>
+      <p id="load-msg">Building the island…</p>
+      <div class="bar wide"><div class="fill" id="load-fill"></div></div>
+    </div>
+  </div>
+
+  <div id="title" class="screen hidden">
+    <div class="panel title-panel">
+      <div class="badge">Free roam island</div>
+      <h1 class="logo">ISLAND<br>RUSH</h1>
+      <p class="tag">Walk, drive, sail and fly around Sunny Isle.</p>
+      <button type="button" class="btn big-btn" id="b-play">Play</button>
+      <div class="row">
+        <button type="button" class="btn ghost" id="b-how">How to play</button>
+        <button type="button" class="btn ghost" id="b-garage-t">Garage</button>
+      </div>
+      <p class="a2hs" id="a2hs">On iPhone: open this in Safari, tap Share, then "Add to Home Screen" to play it like an app. Turn your phone sideways.</p>
+      <p class="ver">v1</p>
+    </div>
+  </div>
+
+  <div id="how" class="screen hidden">
+    <div class="panel how-panel">
+      <h2>How to play</h2>
+      <div class="cols">
+        <div id="how-keys">
+          <h3>⌨️ Keyboard</h3>
+          <ul>
+            <li><b>W A S D</b> or arrows: move or drive</li>
+            <li><b>Shift</b>: run, or nitro in a car</li>
+            <li><b>Space</b>: jump, or brake and drift</li>
+            <li><b>E</b>: hop in or get out</li>
+            <li><b>Drag the mouse</b>: look around</li>
+            <li>🚁 <b>Space</b> up, <b>C</b> down, <b>W S</b> tilt, <b>A D</b> turn</li>
+            <li><b>M</b> map, <b>P</b> pause, <b>G</b> garage, <b>R</b> flip car</li>
+          </ul>
+        </div>
+        <div id="how-touch">
+          <h3>📱 Phone</h3>
+          <ul>
+            <li><b>Left stick</b>: move or drive</li>
+            <li><b>Drag the screen</b>: look around</li>
+            <li><b>Jump / Brake</b>, <b>Run / Nitro</b>, <b>Hop in</b> buttons</li>
+            <li>🚁 <b>Up</b> and <b>Down</b> buttons fly the helicopter</li>
+          </ul>
+        </div>
+      </div>
+      <h3>🚓 Police</h3>
+      <ul>
+        <li>Police only chase you if a police car <b>sees</b> you do something bad, like running a red light, bumping a person, crashing, or robbing a shop.</li>
+        <li>Hide out of sight to lose stars. If they catch you, you go to a safe spot. You don't lose anything.</li>
+        <li>It's all cartoon. People fall over, see stars, and pop back up. Nobody gets hurt.</li>
+      </ul>
+      <h3>⭐ Things to do</h3>
+      <ul>
+        <li>Drive into glowing markers for jobs: 🍕 pizza, 🚕 taxi, 🏁 races, 🚁 sky rings, 🚤 boat race.</li>
+        <li>Find hidden 🌟 stars, collect coins, and hit 🔥 stunt jumps.</li>
+        <li>Every vehicle in the Garage is free.</li>
+      </ul>
+      <button type="button" class="btn big-btn" id="b-how-close">Got it!</button>
+    </div>
+  </div>
+
+  <div id="pause" class="screen hidden">
+    <div class="panel center">
+      <h2>Paused</h2>
+      <button type="button" class="btn big-btn" id="b-resume">Keep playing</button>
+      <button type="button" class="btn ghost" id="b-garage-p">Garage</button>
+      <button type="button" class="btn ghost" id="b-map-p">Map</button>
+      <button type="button" class="btn ghost hidden" id="b-quitjob">Stop this job</button>
+      <button type="button" class="btn ghost" id="b-unstick">Unstick me</button>
+      <button type="button" class="btn ghost" id="b-quality">Graphics: Pretty</button>
+      <button type="button" class="btn ghost" id="b-how-p">How to play</button>
+      <button type="button" class="btn ghost" id="b-mute-p">Sound: On</button>
+      <div class="stats" id="stats"></div>
+    </div>
+  </div>
+
+  <div id="garage" class="screen hidden">
+    <div class="panel garage-panel">
+      <h2>Garage</h2>
+      <p class="tag">Every vehicle is free. Pick one and it shows up next to you.</p>
+      <div id="garage-list"></div>
+      <button type="button" class="btn big-btn" id="b-garage-close">Done</button>
+    </div>
+  </div>
+
+  <div id="map" class="screen hidden">
+    <div class="map-wrap">
+      <canvas id="bigmap"></canvas>
+      <div class="map-side">
+        <h2>Sunny Isle</h2>
+        <p class="tag" id="map-stats"></p>
+        <p class="tag">Tap the map to drop a 📍 pin. It shows on your minimap.</p>
+        <button type="button" class="btn ghost" id="b-pin-clear">Remove pin</button>
+        <button type="button" class="btn big-btn" id="b-map-close">Close map</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="busted" class="screen hidden">
+    <div class="panel center">
+      <h2 class="busted-title">BUSTED!</h2>
+      <p class="tag" id="busted-msg">The police caught you.</p>
+      <button type="button" class="btn big-btn" id="b-busted">Keep playing</button>
+    </div>
+  </div>
+
+  <div id="rotate" class="hidden">Turn your phone sideways for a bigger view. <button type="button" id="b-rotate-ok">OK</button></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
