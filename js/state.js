@@ -17,7 +17,7 @@ const KEY = 'islandRush.v1';
 export function loadSave() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
-  s = Object.assign({ money: 0, stars: [], stunts: [], best: {}, done: {}, muted: false, quality: 'auto', robbed: 0, bumps: 0, seenIntro: false }, s || {});
+  s = Object.assign({ money: 0, stars: [], stunts: [], best: {}, done: {}, muted: false, quality: 'auto', robbed: 0, bumps: 0, seenIntro: false, owned: [], popped: 0 }, s || {});
   G.save = s; G.money = s.money; G.muted = s.muted;
   return s;
 }

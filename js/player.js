@@ -72,7 +72,8 @@ export class Player {
     const accel = this.onGround || this.mode !== 'foot' ? 12 : 3;
     this.vel.x = lerp(this.vel.x, tvx, 1 - Math.exp(-accel * dt));
     this.vel.z = lerp(this.vel.z, tvz, 1 - Math.exp(-accel * dt));
-    if (mag > 0.1) this.yaw += angDiff(Math.atan2(mx, mz), this.yaw) * (1 - Math.exp(-12 * dt));
+    if (this.aim && this.mode === 'foot') this.yaw += angDiff(camYaw, this.yaw) * (1 - Math.exp(-22 * dt));
+    else if (mag > 0.1) this.yaw += angDiff(Math.atan2(mx, mz), this.yaw) * (1 - Math.exp(-12 * dt));
     this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt;
     const p = { x: this.pos.x, z: this.pos.z };
     if (collide(p, 0.42, this.pos.y + 0.2)) { this.pos.x = p.x; this.pos.z = p.z; }
@@ -107,7 +108,8 @@ export class Player {
     const m = this.model; m.position.copy(this.pos);
     if (this.mode === 'swim') { m.rotation.set(1.25, this.yaw, 0, 'YXZ'); m.position.y += 0.4; animatePerson(m, this.phase, 1, 'swim'); }
     else if (this.mode === 'chute') { m.rotation.set(0, this.yaw, 0); animatePerson(m, this.phase, 0, 'air'); }
-    else { m.rotation.set(0, this.yaw, 0); if (!this.onGround) animatePerson(m, this.phase, 0, 'air'); else animatePerson(m, this.phase, clamp(hs / 6, 0, 1) * 0.9); }
+    else { m.rotation.set(0, this.yaw, 0); if (!this.onGround) animatePerson(m, this.phase, 0, 'air'); else animatePerson(m, this.phase, clamp(hs / 6, 0, 1) * 0.9);
+      if (this.aim) { const u = m.userData; u.armR.rotation.x = -1.5; u.armR.rotation.z = -0.05; u.armL.rotation.x = -1.25; u.armL.rotation.z = 0.35; } }
   }
   attachTo(v, x, y, z) {
     const m = this.model;

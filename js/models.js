@@ -15,6 +15,17 @@ export const VEH = {
   sedan:  { name: 'Car', type: 'car', color: '#90a4ae', max: 30, accel: 12, turn: 1.8, grip: 7 },
   van:    { name: 'Van', type: 'car', color: '#ffffff', max: 28, accel: 10, turn: 1.6, grip: 7 },
 };
+// Cars you buy at the dealer. stats are 1 to 10 for the little bars.
+export const SHOP = ['kart', 'flash', 'monster', 'limo', 'cruiser', 'nova', 'hover'];
+Object.assign(VEH, {
+  kart:    { name: 'Go-Kart', type: 'car', color: '#ff5722', max: 29, accel: 24, turn: 3.0, grip: 10, emoji: '🏁', desc: 'Tiny and zippy. Turns on a dime.', price: 600, stats: [4, 10, 5], nitroLen: 1.2, h: 1.2 },
+  flash:   { name: 'Flash Sport', type: 'car', color: '#00b0ff', max: 45, accel: 22, turn: 2.2, grip: 6.5, emoji: '🚘', desc: 'A speedy sports car.', price: 1200, stats: [7, 7, 6], h: 1.6 },
+  monster: { name: 'Monster Truck', type: 'car', color: '#7cb342', max: 33, accel: 15, turn: 1.5, grip: 8, emoji: '🚙', desc: 'Huge wheels. Smash right over stuff!', price: 2000, stats: [4, 4, 7], nitroLen: 1.4, h: 3.6 },
+  limo:    { name: 'Star Limo', type: 'car', color: '#f5f5f5', max: 36, accel: 11, turn: 1.3, grip: 6, emoji: '🚐', desc: 'Super long. Fancy and fun.', price: 2800, stats: [5, 2, 4], h: 1.9 },
+  cruiser: { name: 'Blue Cruiser', type: 'car', color: '#eceff1', max: 42, accel: 20, turn: 2.0, grip: 7, emoji: '🚔', desc: 'Looks like a patrol car. It is only for fun. No siren.', price: 3800, stats: [7, 7, 6], h: 1.9 },
+  nova:    { name: 'Nova X1', type: 'car', color: '#d500f9', max: 58, accel: 28, turn: 2.2, grip: 6.5, emoji: '⚡', desc: 'A supercar. Really, really fast.', price: 6000, stats: [10, 8, 8], nitroLen: 1.5, boostMul: 1.45, h: 1.5 },
+  hover:   { name: 'Future Hover', type: 'car', color: '#7e57c2', max: 54, accel: 30, turn: 2.6, grip: 5, emoji: '🛸', desc: 'A car from the future. Glows and drifts.', price: 9000, stats: [9, 9, 10], nitroLen: 2.2, boostMul: 1.6, h: 1.6 },
+});
 export const GARAGE = ['sunny', 'taxi', 'rocket', 'pickup', 'buggy', 'bike', 'boat', 'heli'];
 
 const wheelGeo = (() => { const b = new Builder(); b.cyl(0.4, 0.4, 0.3, 0, 0, 0, '#222222', 0, 0, Math.PI / 2, 12); b.cyl(0.2, 0.2, 0.32, 0, 0, 0, '#bdbdbd', 0, 0, Math.PI / 2, 8); return b.build(); })();
@@ -31,6 +42,12 @@ export function makeCar(kind, color, opts = {}) {
   if (kind === 'pickup') { W = 2.3; L = 5.2; bodyH = 0.9; bodyY = 0.95; cabL = 1.8; cabZ = 0.6; cabH = 0.75; wz = 1.7; wx = 1.08; wr = 1.25; }
   if (kind === 'van') { L = 5; bodyH = 1.8; bodyY = 1.3; cabL = 0; wz = 1.6; }
   if (kind === 'buggy') { L = 3.6; W = 2.1; bodyH = 0.5; bodyY = 0.85; cabL = 0; wr = 1.2; wx = 1.05; wz = 1.2; }
+  if (kind === 'flash') { L = 4.5; bodyH = 0.45; bodyY = 0.6; cabH = 0.42; cabL = 1.7; cabZ = -0.35; }
+  if (kind === 'nova') { L = 4.9; W = 2.1; bodyH = 0.4; bodyY = 0.55; cabH = 0.4; cabL = 1.6; cabZ = -0.2; wz = 1.5; wx = 1.0; }
+  if (kind === 'kart') { L = 2.7; W = 1.6; bodyH = 0.3; bodyY = 0.45; cabL = 0; wr = 0.7; wx = 0.8; wz = 0.85; }
+  if (kind === 'monster') { W = 2.6; L = 5.2; bodyH = 1.0; bodyY = 2.15; cabW = 2.1; cabL = 2.2; cabH = 0.9; cabZ = 0.5; wr = 2.3; wx = 1.35; wz = 1.75; }
+  if (kind === 'limo') { L = 7.6; bodyH = 0.75; cabL = 5.2; cabH = 0.6; cabZ = -0.2; wz = 2.5; }
+  if (kind === 'hover') { L = 4.6; W = 2.1; bodyH = 0.45; bodyY = 0.95; cabH = 0.5; cabL = 1.9; cabZ = -0.2; wz = 1.5; wx = 1.0; wr = 0.01; }
   b.box(W, bodyH, L, 0, bodyY, 0, color);
   // bumpers and trim
   b.box(W + 0.05, 0.25, 0.3, 0, bodyY - bodyH / 2 + 0.15, L / 2, '#424242');
@@ -49,8 +66,14 @@ export function makeCar(kind, color, opts = {}) {
     b.box(1.72, 0.12, 1.3, 0, bodyY + 1.45, 0.2, '#212121'); b.box(1.4, 0.5, 0.8, 0, bodyY + 0.45, -0.3, '#5d4037');
   }
   if (kind === 'rocket') { b.box(W, 0.12, 0.6, 0, bodyY + 0.75, -L / 2 + 0.3, '#212121'); b.box(0.12, 0.45, 0.12, -0.7, bodyY + 0.5, -L / 2 + 0.3, '#212121'); b.box(0.12, 0.45, 0.12, 0.7, bodyY + 0.5, -L / 2 + 0.3, '#212121'); b.box(0.35, 0.02, L * 0.98, 0.35, bodyY + bodyH / 2 + 0.01, 0, '#ffffff'); b.box(0.35, 0.02, L * 0.98, -0.35, bodyY + bodyH / 2 + 0.01, 0, '#ffffff'); }
+  if (kind === 'flash') { b.box(W - 0.3, 0.1, 0.5, 0, bodyY + 0.55, -L / 2 + 0.2, '#212121'); b.box(0.3, 0.02, L * 0.98, 0, bodyY + bodyH / 2 + 0.01, 0, '#ffffff'); }
+  if (kind === 'nova') { b.box(W + 0.3, 0.1, 0.7, 0, bodyY + 0.7, -L / 2 + 0.2, '#111111'); for (const x of [-0.8, 0.8]) b.box(0.1, 0.5, 0.2, x, bodyY + 0.45, -L / 2 + 0.2, '#111111'); b.box(W - 0.2, 0.08, 0.6, 0, bodyY - 0.15, L / 2 + 0.1, '#111111'); b.box(0.5, 0.02, L * 0.98, 0, bodyY + bodyH / 2 + 0.01, 0, '#ffee58'); }
+  if (kind === 'kart') { b.box(0.8, 0.5, 0.7, 0, bodyY + 0.4, -0.45, '#263238'); b.box(0.5, 0.05, 0.4, 0, bodyY + 0.9, 0.2, '#212121', 0.5, 0, 0); b.box(0.08, 0.5, 0.08, 0, bodyY + 0.55, 0.3, '#9e9e9e', 0.5, 0, 0); b.box(W + 0.2, 0.2, 0.2, 0, bodyY, L / 2 + 0.05, '#fafafa'); b.box(0.6, 0.6, 0.2, 0, bodyY + 0.4, -L / 2 - 0.05, '#fafafa'); }
+  if (kind === 'monster') { for (const s of [-1, 1]) b.box(0.25, 0.25, 4.2, s * (W / 2 - 0.1), bodyY - 0.45, 0, '#37474f'); b.box(W - 0.4, 0.14, 0.2, 0, bodyY + 1.2, 0.3 - 0.3, '#ffeb3b'); b.box(W, 0.6, 0.1, 0, bodyY + 0.2, L / 2 + 0.1, '#212121'); }
+  if (kind === 'limo') { b.box(W + 0.02, 0.06, L * 0.9, 0, bodyY + 0.1, 0, '#ffd54f'); b.box(0.5, 0.2, 0.1, 0, bodyY + bodyH / 2 + cabH + 0.1, cabZ + cabL / 2 - 0.2, '#212121'); }
+  if (kind === 'hover') { b.box(W + 0.1, 0.12, L - 0.3, 0, bodyY - bodyH / 2, 0, '#eceff1'); b.box(0.4, 0.35, 1.4, 0, bodyY + bodyH / 2 + cabH + 0.1, -L / 2 + 0.9, '#b39ddb'); b.box(W + 0.5, 0.06, 0.5, 0, bodyY + 0.7, -L / 2 + 0.1, '#00e5ff'); }
   if (kind === 'taxi') { b.box(0.9, 0.3, 0.4, 0, bodyY + bodyH / 2 + cabH + 0.15, cabZ, '#212121'); lights.box(0.8, 0.22, 0.42, 0, bodyY + bodyH / 2 + cabH + 0.15, cabZ, '#fff59d'); b.box(W + 0.02, 0.18, L * 0.7, 0, bodyY, 0, '#212121'); }
-  if (kind === 'police') { b.box(W + 0.02, 0.32, L * 0.5, 0, bodyY + 0.02, 0, '#1a237e'); b.box(W * 0.7, 0.35, L * 0.42, 0, bodyY + bodyH / 2 + 0.01, L * 0.26, '#111111'); }
+  if (kind === 'police' || kind === 'cruiser') { b.box(W + 0.02, 0.32, L * 0.5, 0, bodyY + 0.02, 0, '#1a237e'); b.box(W * 0.7, 0.35, L * 0.42, 0, bodyY + bodyH / 2 + 0.01, L * 0.26, '#111111'); }
   // mirrors
   b.box(0.18, 0.12, 0.2, W / 2 + 0.08, bodyY + bodyH / 2 + 0.1, cabZ + cabL / 2 - 0.1, color);
   b.box(0.18, 0.12, 0.2, -W / 2 - 0.08, bodyY + bodyH / 2 + 0.1, cabZ + cabL / 2 - 0.1, color);
@@ -60,6 +83,7 @@ export function makeCar(kind, color, opts = {}) {
     lights.box(0.45, 0.18, 0.06, s * (W / 2 - 0.35), bodyY + 0.1, -L / 2 - 0.16, '#ff1744');
   }
   b.box(0.9, 0.18, 0.04, 0, bodyY - 0.15, L / 2 + 0.16, '#212121');
+  if (kind === 'hover') for (const [x, z] of [[1, 1.5], [-1, 1.5], [1, -1.5], [-1, -1.5]]) { lights.cyl(0.55, 0.45, 0.14, x, 0.62, z, '#00e5ff', 0, 0, 0, 14); lights.cyl(0.9, 0.9, 0.04, x, 0.1, z, '#18ffff', 0, 0, 0, 14); }
   const wheels = [];
   const wPos = [[wx, wz], [-wx, wz], [wx, -wz], [-wx, -wz]];
   if (opts.merged) {
@@ -82,6 +106,7 @@ export function makeCar(kind, color, opts = {}) {
     g.userData.bar = bar;
   }
   g.userData.wheels = wheels; g.userData.wr = 0.4 * wr; g.userData.half = { w: W / 2, l: L / 2 };
+  if (kind === 'hover') g.userData.wheels = [];
   return g;
 }
 

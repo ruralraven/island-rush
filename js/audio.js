@@ -86,4 +86,8 @@ export const sfx = {
   wanted: () => { tone(500, 0.12, 'square', 0.1); tone(700, 0.2, 'square', 0.1, 0, 0.12); },
   smash: () => { noise(0.18, 0.25, 2500); tone(600, 0.1, 'square', 0.05, -300); },
   click: () => tone(660, 0.05, 'square', 0.06),
+  shoot: () => { noise(0.1, 0.12, 3500); tone(700, 0.1, 'sine', 0.1, -400); },
+  splat: () => { noise(0.16, 0.22, 1500); tone(260, 0.16, 'sine', 0.16, -150); tone(520, 0.08, 'triangle', 0.08, -200, 0.03); },
+  pop: () => { noise(0.07, 0.3, 6000); tone(1000, 0.12, 'triangle', 0.14, 600); tone(1500, 0.1, 'square', 0.05, 0, 0.07); },
+  hey: () => { tone(520, 0.1, 'triangle', 0.08, 120); tone(440, 0.12, 'triangle', 0.08, -60, 0.1); },
 };

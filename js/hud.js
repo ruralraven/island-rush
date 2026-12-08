@@ -1,7 +1,8 @@
 import { G } from './state.js';
-import { mapCanvas, worldToMap, icons, X0, Z0, X1, Z1 } from './world.js';
+import { POI, mapCanvas, worldToMap, icons, X0, Z0, X1, Z1 } from './world.js';
 import { activeCheckpoint, starCount } from './missions.js';
 import { VEH } from './models.js';
+import { aliveTargets } from './paint.js';
 
 const $ = id => document.getElementById(id);
 let toastT = 0, bigT = 0, popT = 0;
@@ -80,6 +81,7 @@ function drawMinimap(camYaw) {
     if (Math.hypot(x - R, y - R) > R - 8) continue;
     g.fillText(ic.icon, x, y);
   }
+  if (G.blaster && G.blaster.on) for (const t of aliveTargets()) { const [x, y] = toMini(t.x, t.z); if (Math.hypot(x - R, y - R) > R - 6) continue; g.fillStyle = t.type === 'board' ? '#ffffff' : '#ff4081'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1.5; g.stroke(); }
   // traffic dots
   for (const t of G.traffic) { const [x, y] = toMini(t.pos.x, t.pos.z); if (Math.hypot(x - R, y - R) < R) { g.fillStyle = '#e0e0e0'; g.fillRect(x - 2, y - 2, 4, 4); } }
   // police
@@ -126,7 +128,7 @@ export function drawBigMap() {
   g.fillStyle = '#ffeb3b'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 4); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
   g.font = 'bold 16px sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3;
   const label = (t, x, z) => { const [a, b] = worldToMap(x, z); g.strokeText(t, a, b); g.fillText(t, a, b); };
-  label('Rush Town', -50, 20); label('Pine Forest', -300, -250); label('Mount Rush', 130, -150); label('Sunny Beach', -60, 520); label('Palm Isle', 840, 40); label('Airport', -415, -200); label('Big Red Bridge', 610, 100);
+  label('Rush Town', -50, 20); label('Pine Forest', -300, -250); label('Mount Rush', 130, -150); label('Sunny Beach', -60, 520); label('Palm Isle', 840, 40); label('Airport', -415, -200); if (POI.dealer) label('Car Dealer', POI.dealer.x, POI.dealer.z + 14); label('Big Red Bridge', 610, 100);
   const sc = starCount();
   $('map-stats').textContent = `🌟 Hidden stars: ${sc.got}/${sc.total}  ·  🔥 Jumps: ${G.save.stunts.length}/6  ·  💵 $${Math.round(G.money).toLocaleString('en-US')}`;
 }

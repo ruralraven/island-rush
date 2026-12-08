@@ -41,6 +41,7 @@
     </div>
     <div id="veh-chip" class="hidden"><div id="veh-name"></div><div id="veh-speed"><span id="speed-n">0</span> mph</div><div class="bar nitro"><div class="fill" id="nitro-fill"></div></div></div>
     <div id="hold" class="meter hidden"><div class="meter-label" id="hold-label"></div><div class="bar"><div class="fill money" id="hold-fill"></div></div></div>
+    <div id="xhair" class="hidden"><i></i></div>
     <div id="prompt" class="hidden"></div>
     <div id="toast" class="hidden"></div>
     <div id="big" class="hidden"><div id="big-a"></div><div id="big-b"></div></div>
@@ -50,6 +51,8 @@
     <div id="joy-base"><div id="joy-knob"></div></div>
     <div id="t-right">
       <button type="button" class="tb small" id="t-horn">📣</button>
+      <button type="button" class="tb small" id="t-equip">🎨</button>
+      <button type="button" class="tb" id="t-splat">Splat</button>
       <button type="button" class="tb" id="t-enter">Hop in</button>
       <button type="button" class="tb" id="t-boost">Run</button>
       <button type="button" class="tb big" id="t-jump">Jump</button>
@@ -77,7 +80,7 @@
         <button type="button" class="btn ghost" id="b-garage-t">Garage</button>
       </div>
       <p class="a2hs" id="a2hs">On iPhone: open this in Safari, tap Share, then "Add to Home Screen" to play it like an app. Turn your phone sideways.</p>
-      <p class="ver">v1</p>
+      <p class="ver">v2</p>
     </div>
   </div>
 
@@ -95,6 +98,7 @@
             <li><b>Drag the mouse</b>: look around</li>
             <li>🚁 <b>Space</b> up, <b>C</b> down, <b>W S</b> tilt, <b>A D</b> turn</li>
             <li><b>M</b> map, <b>P</b> pause, <b>G</b> garage, <b>R</b> flip car</li>
+            <li>🎨 <b>B</b> takes out your Paint Splat Blaster. <b>Click</b> or hold <b>V</b> to splat. Move the mouse to aim at the dot.</li>
           </ul>
         </div>
         <div id="how-touch">
@@ -104,6 +108,7 @@
             <li><b>Drag the screen</b>: look around</li>
             <li><b>Jump / Brake</b>, <b>Run / Nitro</b>, <b>Hop in</b> buttons</li>
             <li>🚁 <b>Up</b> and <b>Down</b> buttons fly the helicopter</li>
+            <li>🎨 <b>🎨 button</b> takes out the Paint Splat Blaster. <b>Splat</b> shoots. Drag the screen to aim at the dot.</li>
           </ul>
         </div>
       </div>
@@ -117,7 +122,10 @@
       <ul>
         <li>Drive into glowing markers for jobs: 🍕 pizza, 🚕 taxi, 🏁 races, 🚁 sky rings, 🚤 boat race.</li>
         <li>Find hidden 🌟 stars, collect coins, and hit 🔥 stunt jumps.</li>
-        <li>Every vehicle in the Garage is free.</li>
+        <li>🎨 <b>Paint Splat Blaster:</b> shoot paint at walls, cars and the road. Pop 🎈 balloons and 🎯 targets for coins. Paint never hurts anyone.</li>
+        <li>🎯 Walk into the <b>Splat Range</b> by the beach. Pop as many balloons as you can in 45 seconds.</li>
+        <li>🚘 The <b>Car Dealer</b> in town sells new cars. Drive or walk into the glowing circle, then spend your money.</li>
+        <li>Your starter vehicles in the Garage are free.</li>
       </ul>
       <button type="button" class="btn big-btn" id="b-how-close">Got it!</button>
     </div>
@@ -141,9 +149,30 @@
   <div id="garage" class="screen hidden">
     <div class="panel garage-panel">
       <h2>Garage</h2>
-      <p class="tag">Every vehicle is free. Pick one and it shows up next to you.</p>
+      <p class="tag">Starter vehicles are free. Pick one and it shows up next to you.</p>
+      <p class="tag" id="garage-hint"></p>
       <div id="garage-list"></div>
       <button type="button" class="btn big-btn" id="b-garage-close">Done</button>
+    </div>
+  </div>
+
+  <div id="dealer" class="screen hidden">
+    <div class="dl-wrap">
+      <div class="dl-left">
+        <div class="dl-top"><span class="dl-title">🚘 Car Dealer</span><span class="dl-money" id="dl-money">$0</span></div>
+        <div id="dl-view"></div>
+        <div class="dl-info"><div id="dl-name"></div><div id="dl-desc"></div></div>
+      </div>
+      <div class="dl-right">
+        <div id="dl-list"></div>
+        <div id="dl-stats"></div>
+        <div id="dl-price"></div>
+        <div class="dl-actions">
+          <button type="button" class="btn buy" id="dl-buy">Buy</button>
+          <button type="button" class="btn use hidden" id="dl-use">Drive it!</button>
+          <button type="button" class="btn ghost" id="dl-close">Close</button>
+        </div>
+      </div>
     </div>
   </div>
 

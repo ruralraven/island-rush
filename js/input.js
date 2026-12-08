@@ -1,12 +1,13 @@
 // Keyboard, mouse and touch controls all end up in one simple object.
 export const input = {
-  x: 0, y: 0, boost: false, jump: false, up: false, down: false, horn: false,
+  x: 0, y: 0, fire: false, boost: false, jump: false, up: false, down: false, horn: false,
   camDX: 0, camDY: 0, lastCamMove: -10, zoom: 0,
   pressed: new Set(), // one-shot actions: enter, map, pause, garage, reset, mute
 };
 const keys = new Set();
+let mouseFire = false;
 const $ = id => document.getElementById(id);
-const touchState = { jx: 0, jy: 0, boost: false, jump: false, up: false, down: false, horn: false };
+const touchState = { jx: 0, jy: 0, fire: false, boost: false, jump: false, up: false, down: false, horn: false };
 
 export function initInput(canvas) {
   window.addEventListener('keydown', e => {
@@ -21,6 +22,8 @@ export function initInput(canvas) {
     if (k === 'r') input.pressed.add('reset');
     if (k === 'n') input.pressed.add('mute');
     if (k === 'l') input.pressed.add('daynight');
+    if (k === 'b') input.pressed.add('blaster');
+    if (k === 'v') input.pressed.add('fire');
   });
   window.addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); });
   window.addEventListener('blur', () => keys.clear());
@@ -28,6 +31,7 @@ export function initInput(canvas) {
   let drag = null;
   canvas.addEventListener('pointerdown', e => {
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (e.pointerType === 'mouse' && e.button === 0) { mouseFire = true; input.pressed.add('fire'); }
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   });
   canvas.addEventListener('pointermove', e => {
@@ -36,14 +40,14 @@ export function initInput(canvas) {
     input.camDX += (e.clientX - drag.x) * k; input.camDY += (e.clientY - drag.y) * k;
     drag.x = e.clientX; drag.y = e.clientY; input.lastCamMove = performance.now() / 1000;
   });
-  const end = e => { if (drag && drag.id === e.pointerId) drag = null; };
+  const end = e => { if (e.pointerType === 'mouse') mouseFire = false; if (drag && drag.id === e.pointerId) drag = null; };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('wheel', e => { input.zoom += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   // stop pinch zoom and double tap zoom on iPhone
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault());
   let lastTouch = 0;
-  document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 350) e.preventDefault(); lastTouch = n; }, { passive: false });
+  document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 350 && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); lastTouch = n; }, { passive: false });
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
   initTouch();
 }
@@ -70,9 +74,9 @@ function initTouch() {
     const off = () => { touchState[key] = false; el.classList.remove('down'); };
     el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
   };
-  hold($('t-jump'), 'jump'); hold($('t-boost'), 'boost'); hold($('t-up'), 'up'); hold($('t-down'), 'down'); hold($('t-horn'), 'horn');
+  hold($('t-splat'), 'fire'); hold($('t-jump'), 'jump'); hold($('t-boost'), 'boost'); hold($('t-up'), 'up'); hold($('t-down'), 'down'); hold($('t-horn'), 'horn');
   const tap = (el, act) => el && el.addEventListener('pointerdown', e => { input.pressed.add(act); e.preventDefault(); });
-  tap($('t-enter'), 'enter');
+  tap($('t-enter'), 'enter'); tap($('t-equip'), 'blaster'); tap($('t-splat'), 'fire'); tap($('t-splat'), 'splatbtn');
 }
 
 export function readInput() {
@@ -81,6 +85,7 @@ export function readInput() {
   let y = (k('w') || k('arrowup') ? 1 : 0) - (k('s') || k('arrowdown') ? 1 : 0);
   if (touchState.jx || touchState.jy) { x = touchState.jx; y = touchState.jy; }
   input.x = x; input.y = y;
+  input.fire = k('v') || mouseFire || touchState.fire;
   input.boost = k('shift') || touchState.boost;
   input.jump = k(' ') || touchState.jump;
   input.up = k(' ') || touchState.up;

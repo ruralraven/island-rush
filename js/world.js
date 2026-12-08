@@ -622,6 +622,7 @@ function buildTown(scene) {
     const key = `${i},${j}`;
     if (key === '1,2') { buildPlaza(cx, cz, bx0, bx1, bz0, bz1, side, det, treesTown); continue; }
     if (key === '0,0') { buildParking(cx, cz, bx0, bx1, bz0, bz1, side, det); continue; }
+    if (key === '2,1') { buildDealer(cx, cz, bx0, bx1, bz0, bz1, side, det, glow, wallsA); continue; }
     // lots
     const inner = { x0: bx0 + 3.5, x1: bx1 - 3.5, z0: bz0 + 3.5, z1: bz1 - 3.5 };
     const nx = rpick([1, 2, 2, 3]), nz = rpick([1, 2, 2]);
@@ -747,6 +748,32 @@ function buildPlaza(cx, cz, bx0, bx1, bz0, bz1, side, det, trees) {
   safeSpots.push({ x: cx, z: cz + 14, name: 'the plaza' });
   // statue
   det.box(2.4, 1.2, 2.4, cx + 22, Y + 0.9, cz - 22, '#9e9e9e'); det.sphere(1, cx + 22, Y + 2.6, cz - 22, '#c5a880', 0.8, 1.4, 0.8);
+}
+export const dealerSpots = [];
+function buildDealer(cx, cz, bx0, bx1, bz0, bz1, side, det, glow, wb) {
+  const Y = TOWN_Y;
+  side.box(bx1 - bx0 - 6, 0.34, bz1 - bz0 - 6, cx, Y + 0.17, cz, '#4b4e55');
+  // showroom at the back
+  const sx0 = bx0 + 6, sx1 = bx1 - 6, sz0 = bz0 + 6, sz1 = bz0 + 28;
+  addBuilding(wb, det, sx0, sx1, sz0, sz1, 8, '#f4f7fa', '#455a64');
+  det.box(sx1 - sx0 - 6, 5, 0.3, cx, Y + 3.4, sz1 + 0.2, '#4fc3f7');
+  det.box(sx1 - sx0 + 1, 0.5, 3, cx, Y + 6.2, sz1 + 1.4, '#e53935', -0.12, 0, 0);
+  glow.box(sx1 - sx0 - 4, 0.4, 0.3, cx, Y + 0.9, sz1 + 0.4, '#ffeb3b');
+  det.box(12, 3.5, 0.2, cx, Y + 2.1, sz1 + 0.35, '#263238');
+  // painted parking lines and the glowing entry strip
+  for (let x = bx0 + 6; x < bx1 - 5; x += 5) det.box(0.15, 0.04, 5, x, Y + 0.36, bz1 - 9, '#eeeeee');
+  det.box(bx1 - bx0 - 6, 0.04, 0.5, cx, Y + 0.36, bz1 - 16, '#ffd54f');
+  // display podiums
+  for (const dx of [-27, -14, 14, 27]) {
+    const px = cx + dx, pz = cz + 16;
+    det.cyl(3.6, 3.9, 0.5, px, Y + 0.6, pz, '#eceff1', 0, 0, 0, 20);
+    glow.cyl(3.7, 3.7, 0.08, px, Y + 0.88, pz, '#00e5ff', 0, 0, 0, 20);
+    dealerSpots.push({ x: px, z: pz, y: Y + 0.9 });
+    addCollider({ type: 'circle', x: px, z: pz, r: 3.6, top: Y + 4, roof: false });
+  }
+  POI.dealer = { x: cx, z: bz1 - 9, cx, signZ: sz1 + 1.6, signY: Y + 9.6, w: sx1 - sx0 };
+  icons.push({ x: cx, z: bz1 - 9, icon: '🚘', label: 'Car Dealer' });
+  safeSpots.push({ x: cx + 20, z: bz1 - 9, name: 'the car dealer' });
 }
 function buildParking(cx, cz, bx0, bx1, bz0, bz1, side, det) {
   const Y = TOWN_Y;

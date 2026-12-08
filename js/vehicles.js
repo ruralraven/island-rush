@@ -43,9 +43,10 @@ export class Vehicle {
     if (this.sunk > 0) { this.sunk += dt; this.pos.y -= dt * 0.8; this.vel.multiplyScalar(Math.exp(-2 * dt)); this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; return; }
     let vf = this.fwdSpeed;
     const boosting = c.boost && this.nitro > 0.02 && c.throttle > 0 && this.driver === 'player';
-    if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3); else if (this.driver === 'player') this.nitro = Math.min(1, this.nitro + dt * 0.07);
+    const nl = s.nitroLen || 1;
+    if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3 / nl); else if (this.driver === 'player') this.nitro = Math.min(1, this.nitro + dt * 0.07 * nl);
     this.boosting = boosting;
-    const max = s.max * (boosting ? 1.35 : 1) * (c.maxScale || 1), acc = s.accel * (boosting ? 1.7 : 1);
+    const max = s.max * (boosting ? (s.boostMul || 1.35) : 1) * (c.maxScale || 1), acc = s.accel * (boosting ? 1.7 : 1);
     if (this.onGround) {
       const steerScale = clamp(vf / 6, -1, 1) * (1 - 0.35 * clamp(Math.abs(vf) / s.max, 0, 1)) * (c.handbrake ? 1.5 : 1);
       this.yaw -= c.steer * s.turn * steerScale * dt;

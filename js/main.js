@@ -3,7 +3,9 @@ import { G, loadSave, saveGame } from './state.js';
 import { buildWorld, updateWorld, ground, terrainH, parked, POI, safeSpots, intersectionAt, lightState, inTown, collide, waveH, getMats, queryColliders } from './world.js';
 import { Vehicle } from './vehicles.js';
 import { Player } from './player.js';
-import { VEH, GARAGE } from './models.js';
+import { VEH, GARAGE, SHOP } from './models.js';
+import { initPaint, updatePaint, setEquipped, blaster, decalCount, modelDecalCount, range as _range, targets as _targets } from './paint.js';
+import { initDealer, updateDealer, openDealer, owned, isOpen as dealerOpen, renderDealer } from './dealer.js';
 import { spawnTraffic, spawnPeds, spawnPolice, updateNPCs, commitOffense, clearWanted, resetCopsAway, setToast, whoSaw } from './npcs.js';
 import { initMissions, updateMissions, onLand, endMission, starCount } from './missions.js';
 import { initInput, readInput, input, takePressed, clearKeys } from './input.js';
@@ -69,7 +71,7 @@ const steps = [
   ['Building the island…', () => buildWorld(scene)],
   ['Parking the cars…', () => { for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 22); spawnPeds(G.lite ? 24 : 46); spawnPolice(5, events); }],
-  ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initMissions(scene); }],
+  ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -95,7 +97,7 @@ function pauseGame(on) {
     $('b-mute-p').textContent = `Sound: ${G.muted ? 'Off' : 'On'}`;
     $('b-quality').textContent = `Graphics: ${G.lite ? 'Fast' : 'Pretty'}`;
     const sc = starCount();
-    $('stats').textContent = `🌟 Stars ${sc.got}/${sc.total} · 🔥 Jumps ${G.save.stunts.length}/6 · 💰 Robbed ${G.save.robbed || 0} · 🍕 ${G.save.done.pizza || 0} · 🚕 ${G.save.done.taxi || 0}` + (G.save.best.race ? ` · 🏁 best ${G.save.best.race}s` : '');
+    $('stats').textContent = `🌟 Stars ${sc.got}/${sc.total} · 🔥 Jumps ${G.save.stunts.length}/6 · 💰 Robbed ${G.save.robbed || 0} · 🍕 ${G.save.done.pizza || 0} · 🚕 ${G.save.done.taxi || 0}` + (G.save.best.race ? ` · 🏁 best ${G.save.best.race}s` : '') + ` · 🎈 ${G.save.popped || 0} popped · 🎯 best ${G.save.best.splat || 0}`;
   }
 }
 function bindUI() {
@@ -127,16 +129,21 @@ function bindUI() {
   $('how-touch').classList.toggle('hidden', !G.isTouch);
   $('a2hs').classList.toggle('hidden', !G.isTouch);
   $('b-mute').textContent = G.muted ? '🔇' : '🔊';
-  // garage list
+  buildGarage();
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.started && !G.paused) pauseGame(true); saveGame(true); });
+}
+function buildGarage() {
   const list = $('garage-list'); list.innerHTML = '';
-  for (const k of GARAGE) {
+  const kinds = [...GARAGE, ...SHOP.filter(k => owned().includes(k))];
+  for (const k of kinds) {
     const s = VEH[k]; const d = document.createElement('div'); d.className = 'gcard';
+    const mine = SHOP.includes(k);
     d.innerHTML = `<div class="em">${s.emoji}</div><div class="nm">${s.name}</div><div class="ds">${s.desc}</div>`;
-    const b = document.createElement('button'); b.className = 'btn'; b.textContent = 'Get it (free)'; b.type = 'button';
+    const b = document.createElement('button'); b.className = 'btn'; b.textContent = mine ? 'Drive it (yours)' : 'Get it (free)'; b.type = 'button';
     b.addEventListener('click', e => { e.preventDefault(); initAudio(); sfx.click(); spawnFromGarage(k); });
     d.appendChild(b); list.appendChild(d);
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden && G.started && !G.paused) pauseGame(true); saveGame(true); });
+  const hint = $('garage-hint'); if (hint) hint.textContent = owned().length >= SHOP.length ? 'You own every car from the Car Dealer! 🎉' : 'Want more cars? Visit the Car Dealer 🚘 in town and buy new ones with your money.';
 }
 let howFromPause = false;
 function showHow(on) { show('how', on); }
@@ -239,7 +246,7 @@ function loop(now) {
   if (!G.started) return;
   if (!G.paused) { for (let i = 0; i < n && !G.paused; i++) step(dt); }
   else updateAudio({});
-  renderer.render(scene, camera);
+  if (dealerOpen()) renderDealer(renderer, dt * n); else renderer.render(scene, camera);
 }
 // If the computer is slow, switch to faster graphics by itself.
 const perf = { t: 0, n: 0, level: 0 };
@@ -288,7 +295,9 @@ function step(dt) {
     const v = p.vehicle;
     v.update(dt, { throttle: inp.y, steer: inp.x, handbrake: inp.jump, boost: inp.boost, up: inp.up, down: inp.down });
   }
+  updatePaint(dt);
   p.update(dt, inp, cam.yaw);
+  updateDealer(dt);
   // parked vehicles that are still rolling, and helicopters spinning down
   for (const v of G.vehicles) {
     if (v.driver) continue;
@@ -323,7 +332,7 @@ function updateTouchButtons(near) {
   if (!G.isTouch) return;
   const p = G.player, v = p.inVehicle ? p.vehicle : null;
   const mode = v ? v.type : p.mode;
-  const key = mode + (near ? 'n' : '') + (v ? 'v' : '');
+  const key = mode + (near ? 'n' : '') + (v ? 'v' : '') + (blaster.on ? 'b' : '');
   if (key === lastTouchMode) return; lastTouchMode = key;
   const heli = mode === 'heli';
   $('t-up').classList.toggle('hidden', !heli); $('t-down').classList.toggle('hidden', !heli);
@@ -333,6 +342,8 @@ function updateTouchButtons(near) {
   $('t-enter').textContent = v ? 'Get out' : 'Hop in';
   $('t-enter').style.opacity = v || near ? '1' : '0.45';
   $('t-horn').classList.toggle('hidden', !v);
+  $('t-equip').classList.toggle('hidden', !!v); $('t-splat').classList.toggle('hidden', !!v);
+  $('t-equip').style.opacity = blaster.on ? '1' : '0.7'; $('t-equip').classList.toggle('on', blaster.on);
 }
 
 const tv = new THREE.Vector3(), cp = new THREE.Vector3();
@@ -354,8 +365,11 @@ function updateCamera(dt) {
     }
     dist += clamp(v.speed / 40, 0, 1) * 2;
   } else if (p.mode === 'swim') { h = 0.6; }
+  const aiming = blaster.aim && !v;
+  if (aiming) { dist = 4.2; h = 1.7; }
   dist *= cam.zoom;
   tv.copy(p.pos); tv.y += h;
+  if (aiming) { tv.x -= Math.cos(cam.yaw) * 1.15; tv.z += Math.sin(cam.yaw) * 1.15; }
   const cy = Math.cos(cam.pitch);
   cp.set(tv.x - Math.sin(cam.yaw) * dist * cy, tv.y + Math.sin(cam.pitch) * dist, tv.z - Math.cos(cam.yaw) * dist * cy);
   // do not go through buildings or into the ground
@@ -378,7 +392,9 @@ function updateCamera(dt) {
 }
 
 // test hooks for automatic checks
-window.IR = { G, cam, events, unstick, busted, spawnFromGarage, startGame, nearestFreeVehicle, commitOffense, whoSaw };
+window.IR = { openDealer, setEquipped, blaster, G, cam, events, unstick, busted, spawnFromGarage, startGame, nearestFreeVehicle, commitOffense, whoSaw };
 import { markers as _markers, endMission as _endMission } from './missions.js';
 import { ramps as _ramps, starSpots as _starSpots } from './world.js';
+window.__poi = POI;
+window.__paint = { decalCount, modelDecalCount, range: _range, targets: _targets };
 window.__mods = { markers: _markers, endMission: _endMission, ramps: _ramps, starSpots: _starSpots };
