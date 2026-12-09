@@ -622,6 +622,7 @@ function buildTown(scene) {
     const key = `${i},${j}`;
     if (key === '1,2') { buildPlaza(cx, cz, bx0, bx1, bz0, bz1, side, det, treesTown); continue; }
     if (key === '0,0') { buildParking(cx, cz, bx0, bx1, bz0, bz1, side, det); continue; }
+    if (key in SKY) { buildSkyscraper(SKY[key], bx0, bx1, bz0, bz1, det, glow, wallsA, wallsB, treesTown); continue; }
     if (key === '2,1') { buildDealer(cx, cz, bx0, bx1, bz0, bz1, side, det, glow, wallsA); continue; }
     // lots
     const inner = { x0: bx0 + 3.5, x1: bx1 - 3.5, z0: bz0 + 3.5, z1: bz1 - 3.5 };
@@ -748,6 +749,57 @@ function buildPlaza(cx, cz, bx0, bx1, bz0, bz1, side, det, trees) {
   safeSpots.push({ x: cx, z: cz + 14, name: 'the plaza' });
   // statue
   det.box(2.4, 1.2, 2.4, cx + 22, Y + 0.9, cz - 22, '#9e9e9e'); det.sphere(1, cx + 22, Y + 2.6, cz - 22, '#c5a880', 0.8, 1.4, 0.8);
+}
+export const skyscrapers = [];
+const SKY = { '2,0': 0, '3,0': 1, '2,2': 2, '3,2': 3 };
+function buildSkyscraper(n, bx0, bx1, bz0, bz1, det, glow, wa, wb, trees) {
+  const Y = TOWN_Y, cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
+  const defs = [
+    { name: 'Sky Needle', color: '#a9d8f7', roof: '#37474f', tiers: [[34, 34, 62], [26, 26, 40], [18, 18, 34]], spire: 24, pad: true, crown: '#4fc3f7' },
+    { name: 'Sunset Tower', color: '#ffcc80', roof: '#5d4037', tiers: [[32, 30, 116]], crown: '#ff7043', star: true },
+    { name: 'Twin Peaks', color: '#b9e4c9', roof: '#455a64', twin: true, crown: '#69f0ae' },
+    { name: 'Rush Tower', color: '#e1bee7', roof: '#4a148c', tiers: [[36, 36, 84], [30, 30, 50], [22, 22, 30]], spire: 18, star: true, crown: '#ffd54f' },
+  ];
+  const d = defs[n], walls = n % 2 ? wb : wa;
+  det.box(bx1 - bx0 - 7, 0.08, bz1 - bz0 - 7, cx, Y + 0.34, cz, n % 2 ? '#d7cbb3' : '#cfd8dc');
+  for (const [ox, oz] of [[-26, -26], [26, -26], [-26, 26], [26, 26]]) trees.push([cx + ox, cz + oz]);
+  let y0 = Y + 0.3, last, zf, x0t, x1t, z0t, z1t;
+  if (d.twin) {
+    addBuilding(walls, det, cx - 17, cx - 2, cz - 15, cz + 15, 108, d.color, d.roof, y0);
+    addBuilding(walls, det, cx + 2, cx + 17, cz - 15, cz + 15, 90, '#c8e6c9', d.roof, y0);
+    det.box(4.2, 3, 8, cx, y0 + 70, cz, '#90a4ae'); glow.box(4.3, 0.4, 8.1, cx, y0 + 69, cz, '#69f0ae');
+    x0t = cx - 17; x1t = cx - 2; z0t = cz - 15; z1t = cz + 15; y0 += 108; zf = cz + 15;
+  } else {
+    for (const [w, dd, h] of d.tiers) { x0t = cx - w / 2; x1t = cx + w / 2; z0t = cz - dd / 2; z1t = cz + dd / 2; addBuilding(walls, det, x0t, x1t, z0t, z1t, h, d.color, d.roof, y0); y0 += h; }
+    zf = cz + d.tiers[0][1] / 2;
+  }
+  const top = y0, dx = d.twin ? cx - 9.5 : cx;
+  // glowing crown band and a red beacon
+  glow.box(x1t - x0t + 0.3, 0.8, 0.3, (x0t + x1t) / 2, top - 1.2, z1t + 0.05, d.crown); glow.box(x1t - x0t + 0.3, 0.8, 0.3, (x0t + x1t) / 2, top - 1.2, z0t - 0.05, d.crown);
+  glow.box(0.3, 0.8, z1t - z0t, x0t - 0.05, top - 1.2, (z0t + z1t) / 2, d.crown); glow.box(0.3, 0.8, z1t - z0t, x1t + 0.05, top - 1.2, (z0t + z1t) / 2, d.crown);
+  // lobby door with an elevator sign
+  det.box(5, 4.6, 0.4, dx, Y + 2.6, zf + 0.15, '#263238');
+  glow.box(3.4, 3.8, 0.2, dx, Y + 2.3, zf + 0.4, '#80deea');
+  det.box(7, 0.4, 3, dx, Y + 5.3, zf + 1.4, d.crown);
+  // elevator hut on the roof
+  const hx = x1t - 3.2, hz = z0t + 3.2;
+  det.box(3.6, 3.2, 3.6, hx, top + 1.6, hz, '#cfd8dc'); glow.box(1.8, 2.4, 0.12, hx, top + 1.3, hz + 1.85, '#80deea');
+  addCollider({ type: 'box', x0: hx - 1.8, x1: hx + 1.8, z0: hz - 1.8, z1: hz + 1.8, top: top + 3.2, roof: true });
+  if (d.spire) { det.cyl(0.25, 0.7, d.spire, hx, top + 3.2 + d.spire / 2, hz, '#b0bec5'); glow.sphere(0.6, hx, top + 3.4 + d.spire, hz, '#ff1744'); }
+  else glow.sphere(0.6, hx, top + 3.8, hz, '#ff1744');
+  // roof railing look and a telescope
+  const tx = (x0t + x1t) / 2, tz = z1t - 2;
+  det.cyl(0.12, 0.15, 1.2, tx, top + 0.6, tz, '#455a64'); det.cyl(0.18, 0.25, 1.1, tx, top + 1.4, tz + 0.2, '#ffca28', 1.1, 0, 0);
+  const pcx = (x0t + x1t) / 2 - 2, pcz = (z0t + z1t) / 2 + 1.5;
+  if (d.pad) {
+    det.cyl(5.2, 5.2, 0.2, pcx, top + 0.45, pcz, '#3b3f45', 0, 0, 0, 20);
+    det.box(0.7, 0.06, 4.2, pcx - 1.2, top + 0.58, pcz, '#ffffff'); det.box(0.7, 0.06, 4.2, pcx + 1.2, top + 0.58, pcz, '#ffffff'); det.box(1.7, 0.06, 0.7, pcx, top + 0.58, pcz, '#ffffff');
+    glow.cyl(5.3, 5.3, 0.1, pcx, top + 0.4, pcz, '#ffeb3b', 0, 0, 0, 20);
+  }
+  if (d.star || d.pad) starSpots.push({ x: pcx + (d.pad ? 3.8 : 0), y: top + 1.6, z: pcz + (d.pad ? 3.8 : 0), id: 'sky' + n });
+  skyscrapers.push({ name: d.name, door: { x: dx, z: zf + 2.6, y: Y + 0.3 }, roof: { x: hx, z: hz + 4, y: top }, hut: { x: hx, z: hz + 1.9 }, top, crown: d.crown });
+  icons.push({ x: dx, z: zf + 4, icon: '🏙️', label: d.name });
+  safeSpots.push({ x: dx, z: zf + 8, name: d.name });
 }
 export const dealerSpots = [];
 function buildDealer(cx, cz, bx0, bx1, bz0, bz1, side, det, glow, wb) {
@@ -955,24 +1007,10 @@ function buildLandmarks(scene) {
     POI.shack = { x: sx, z: sz + 7, name: 'Beach Shack' };
     icons.push({ x: 0, z: bz + 10, icon: '🏖️', label: 'Beach' });
     safeSpots.push({ x: 0, z: 452, name: 'the beach' });
-    // ferris wheel
-    const fx = 150, fz = 470, fy = Math.max(terrainH(fx, fz), 1.5);
-    det.box(1, 20, 1, fx - 3, fy + 10, fz, '#90a4ae', 0, 0, 0.15); det.box(1, 20, 1, fx + 3, fy + 10, fz, '#90a4ae', 0, 0, -0.15);
-    det.box(8, 1.2, 6, fx, fy + 0.6, fz, '#78909c');
-    addCollider({ type: 'box', x0: fx - 4, x1: fx + 4, z0: fz - 3, z1: fz + 3, top: fy + 1.2, roof: true });
-    const wheel = new Builder();
-    wheel.add(new THREE.TorusGeometry(15, 0.4, 6, 40), null, '#ec407a');
-    wheel.add(new THREE.TorusGeometry(14.4, 0.25, 6, 40), new THREE.Matrix4().makeTranslation(0, 0, 1.2), '#f8bbd0');
-    for (let k = 0; k < 12; k++) { const t = k / 12 * Math.PI * 2; wheel.box(0.25, 15, 0.25, Math.cos(t) * 7.5, Math.sin(t) * 7.5, 0.6, '#eeeeee', 0, 0, t - Math.PI / 2); }
-    const wm = new THREE.Mesh(wheel.build(), mats.vcGlow); wm.position.set(fx, fy + 19, fz - 0.6); scene.add(wm);
-    const cabins = [];
-    for (let k = 0; k < 12; k++) {
-      const cab = new THREE.Mesh(BOX, new THREE.MeshLambertMaterial({ color: ['#ffca28', '#29b6f6', '#66bb6a', '#ef5350'][k % 4] }));
-      cab.scale.set(2, 1.8, 1.8); scene.add(cab); cabins.push(cab);
-    }
-    spinners.push({ update: (t) => { wm.rotation.z = t * 0.12; cabins.forEach((c, k) => { const a = t * 0.12 + k / 12 * Math.PI * 2; c.position.set(fx + Math.cos(a) * 15, fy + 19 + Math.sin(a) * 15 - 1, fz); }); } });
+    // the Fun Fair and the big wheel are built in attractions.js
+    const fx = 150, fz = 436, fy = Math.max(terrainH(fx, fz), 1.2);
+    POI.ferris = { x: fx, z: fz, y: fy };
     icons.push({ x: fx, z: fz, icon: '🎡', label: 'Fun Fair' });
-    starSpots.push({ x: fx, y: fy + 35, z: fz - 0.6, id: 'ferris' });
   }
   // Gas station on the coast road (east)
   {

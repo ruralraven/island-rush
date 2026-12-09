@@ -128,7 +128,7 @@ export function drawBigMap() {
   g.fillStyle = '#ffeb3b'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 4); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
   g.font = 'bold 16px sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3;
   const label = (t, x, z) => { const [a, b] = worldToMap(x, z); g.strokeText(t, a, b); g.fillText(t, a, b); };
-  label('Rush Town', -50, 20); label('Pine Forest', -300, -250); label('Mount Rush', 130, -150); label('Sunny Beach', -60, 520); label('Palm Isle', 840, 40); label('Airport', -415, -200); if (POI.dealer) label('Car Dealer', POI.dealer.x, POI.dealer.z + 14); label('Big Red Bridge', 610, 100);
+  label('Rush Town', -50, 20); label('Downtown', -10, 175); label('Fun Fair', 150, 415); label('Pine Forest', -300, -250); label('Mount Rush', 130, -150); label('Sunny Beach', -60, 520); label('Palm Isle', 840, 40); label('Airport', -415, -200); if (POI.dealer) label('Car Dealer', POI.dealer.x, POI.dealer.z + 14); label('Big Red Bridge', 610, 100);
   const sc = starCount();
   $('map-stats').textContent = `🌟 Hidden stars: ${sc.got}/${sc.total}  ·  🔥 Jumps: ${G.save.stunts.length}/6  ·  💵 $${Math.round(G.money).toLocaleString('en-US')}`;
 }

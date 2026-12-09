@@ -59,6 +59,7 @@ export class Player {
       return;
     }
     if (this.model.parent !== G.scene) { G.scene.add(this.model); }
+    if (this.mode === 'ride') { animatePerson(this.model, 0, 0, 'sit'); this.jumpHeld = inp.jump; return; }
     // input relative to the camera
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -fz, rz = fx;
     let mx = fx * inp.y + rx * inp.x, mz = fz * inp.y + rz * inp.x;
@@ -89,6 +90,7 @@ export class Player {
         this.vy -= 20 * dt; this.pos.y += this.vy * dt;
         if (this.pos.y <= gy) { this.pos.y = gy; this.onGround = true; this.vy = 0; }
       }
+      if (!this.onGround && this.vy < -9 && this.pos.y - gy > 9) { this.mode = 'chute'; this.chute.visible = true; this.vy = -6; if (G.ui && !this.chuteTip) { this.chuteTip = true; G.ui.toast('🪂 Your parachute opened!'); } }
       if (th < -1.1 && this.pos.y < 0.1 && gy < -1) { this.mode = 'swim'; sfx.splash(); }
       if (this.onGround && th > 0.5) this.lastSafe = { x: this.pos.x, z: this.pos.z };
     } else if (this.mode === 'swim') {

@@ -155,3 +155,6 @@ button { font-family: inherit; cursor: pointer; touch-action: manipulation; }
   .dl-actions .btn { font-size: 15px; padding: 7px 12px; margin: 2px; }
   #t-splat { right: 170px; bottom: 6px; } #t-equip { right: 96px; bottom: 86px; }
 }
+
+#fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .4s; }
+#fade.on { opacity: 1; }

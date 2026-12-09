@@ -5,6 +5,7 @@ import { Vehicle } from './vehicles.js';
 import { Player } from './player.js';
 import { VEH, GARAGE, SHOP } from './models.js';
 import { initPaint, updatePaint, setEquipped, blaster, decalCount, modelDecalCount, range as _range, targets as _targets } from './paint.js';
+import { initAttractions, updateAttractions, attractionPrompt, attractionUse, isRiding } from './attractions.js';
 import { initDealer, updateDealer, openDealer, owned, isOpen as dealerOpen, renderDealer } from './dealer.js';
 import { spawnTraffic, spawnPeds, spawnPolice, updateNPCs, commitOffense, clearWanted, resetCopsAway, setToast, whoSaw } from './npcs.js';
 import { initMissions, updateMissions, onLand, endMission, starCount } from './missions.js';
@@ -70,8 +71,8 @@ function respawnVehicle(v) {
 const steps = [
   ['Building the island…', () => buildWorld(scene)],
   ['Parking the cars…', () => { for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
-  ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 22); spawnPeds(G.lite ? 24 : 46); spawnPolice(5, events); }],
-  ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
+  ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
+  ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -283,9 +284,10 @@ function step(dt) {
   if (takePressed('mute')) toggleMute();
   if (takePressed('daynight')) toggleDay();
   if (takePressed('reset')) unstick();
-  const near = p.inVehicle ? null : nearestFreeVehicle();
+  const near = p.inVehicle || isRiding() || p.mode === 'ride' ? null : nearestFreeVehicle();
   if (takePressed('enter')) {
-    if (p.inVehicle) p.exit();
+    if (!p.inVehicle && attractionUse()) { /* elevator or ride */ }
+    else if (p.inVehicle) p.exit();
     else if (near) { p.enter(near); if (near.type === 'heli' && !G.save.heliTip) { G.save.heliTip = true; ui.big('🚁 Sky Hopper', G.isTouch ? 'Hold Up to fly. Stick tilts and turns.' : 'Hold Space to go up. C goes down. W S tilt, A D turn.'); } }
   }
   if (input.horn && p.inVehicle && !G.hornHeld) sfx.horn();
@@ -298,6 +300,7 @@ function step(dt) {
   updatePaint(dt);
   p.update(dt, inp, cam.yaw);
   updateDealer(dt);
+  updateAttractions(dt);
   // parked vehicles that are still rolling, and helicopters spinning down
   for (const v of G.vehicles) {
     if (v.driver) continue;
@@ -319,7 +322,9 @@ function step(dt) {
   updateCamera(dt);
   updateWorld(dt, camera.position, p.pos);
   // prompts
-  if (near) ui.prompt(G.isTouch ? `Tap Hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}` : `Press E to hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}`);
+  const ap = attractionPrompt();
+  if (ap) ui.prompt(ap);
+  else if (near) ui.prompt(G.isTouch ? `Tap Hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}` : `Press E to hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}`);
   else ui.prompt(null);
   updateTouchButtons(near);
   updateHud(dt, cam.yaw);
@@ -332,15 +337,15 @@ function updateTouchButtons(near) {
   if (!G.isTouch) return;
   const p = G.player, v = p.inVehicle ? p.vehicle : null;
   const mode = v ? v.type : p.mode;
-  const key = mode + (near ? 'n' : '') + (v ? 'v' : '') + (blaster.on ? 'b' : '');
+  const key = mode + (near ? 'n' : '') + (v ? 'v' : '') + (blaster.on ? 'b' : '') + (G.attrLabel || '');
   if (key === lastTouchMode) return; lastTouchMode = key;
   const heli = mode === 'heli';
   $('t-up').classList.toggle('hidden', !heli); $('t-down').classList.toggle('hidden', !heli);
   $('t-jump').classList.toggle('hidden', heli); $('t-boost').classList.toggle('hidden', heli);
   $('t-jump').textContent = v ? (v.type === 'boat' ? 'Slow' : 'Brake') : mode === 'swim' ? 'Swim' : 'Jump';
   $('t-boost').textContent = v ? 'Nitro' : 'Run';
-  $('t-enter').textContent = v ? 'Get out' : 'Hop in';
-  $('t-enter').style.opacity = v || near ? '1' : '0.45';
+  $('t-enter').textContent = v ? 'Get out' : G.attrLabel || 'Hop in';
+  $('t-enter').style.opacity = v || near || G.attrLabel ? '1' : '0.45';
   $('t-horn').classList.toggle('hidden', !v);
   $('t-equip').classList.toggle('hidden', !!v); $('t-splat').classList.toggle('hidden', !!v);
   $('t-equip').style.opacity = blaster.on ? '1' : '0.7'; $('t-equip').classList.toggle('on', blaster.on);
@@ -366,6 +371,7 @@ function updateCamera(dt) {
     dist += clamp(v.speed / 40, 0, 1) * 2;
   } else if (p.mode === 'swim') { h = 0.6; }
   const aiming = blaster.aim && !v;
+  if (G.rideCam) { dist = 9; h = 1.2; }
   if (aiming) { dist = 4.2; h = 1.7; }
   dist *= cam.zoom;
   tv.copy(p.pos); tv.y += h;
@@ -396,5 +402,6 @@ window.IR = { openDealer, setEquipped, blaster, G, cam, events, unstick, busted,
 import { markers as _markers, endMission as _endMission } from './missions.js';
 import { ramps as _ramps, starSpots as _starSpots } from './world.js';
 window.__poi = POI;
+G.camYawTo = y => { cam.yaw = y; };
 window.__paint = { decalCount, modelDecalCount, range: _range, targets: _targets };
 window.__mods = { markers: _markers, endMission: _endMission, ramps: _ramps, starSpots: _starSpots };
