@@ -5,6 +5,7 @@ import { Vehicle } from './vehicles.js';
 import { Player } from './player.js';
 import { VEH, GARAGE, SHOP } from './models.js';
 import { initPaint, updatePaint, setEquipped, blaster, decalCount, modelDecalCount, range as _range, targets as _targets } from './paint.js';
+import { initDetail, updateDetail } from './detail.js';
 import { initAttractions, updateAttractions, attractionPrompt, attractionUse, isRiding } from './attractions.js';
 import { initDealer, updateDealer, openDealer, owned, isOpen as dealerOpen, renderDealer } from './dealer.js';
 import { spawnTraffic, spawnPeds, spawnPolice, updateNPCs, commitOffense, clearWanted, resetCopsAway, setToast, whoSaw } from './npcs.js';
@@ -73,6 +74,7 @@ const steps = [
   ['Parking the cars…', () => { for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
+  ['Adding little details…', () => initDetail(scene)],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -270,7 +272,7 @@ function titleCamera(dt) {
   const t = G.time * 0.05;
   camera.position.set(Math.cos(t) * 420 - 40, 150, Math.sin(t) * 420 + 60);
   camera.lookAt(-30, 20, 100);
-  updateWorld(dt, camera.position, new THREE.Vector3(-30, 0, 100));
+  updateWorld(dt, camera.position, new THREE.Vector3(-30, 0, 100)); updateDetail(dt, camera.position);
 }
 function step(dt) {
   G.time += dt;
@@ -320,7 +322,7 @@ function step(dt) {
   updateMissions(dt);
   if (G.bustMeter >= 1) { busted(); return; }
   updateCamera(dt);
-  updateWorld(dt, camera.position, p.pos);
+  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position);
   // prompts
   const ap = attractionPrompt();
   if (ap) ui.prompt(ap);

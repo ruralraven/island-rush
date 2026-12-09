@@ -33,3 +33,9 @@ A free-roam island game. You can walk, drive, sail and fly around Sunny Isle. It
 **Phone:** Use the left joystick to move, drag the screen to look around, and use the buttons on the right. The 🎨 button takes out the blaster and **Splat** shoots. Hold the phone sideways. You can add the game to your Home Screen.
 
 Your progress saves in your browser. It is made with [Three.js](https://threejs.org) (MIT), which is included in `vendor/`.
+
+## What's new in v4: more detail everywhere
+- Town: shop fronts with glass windows and name signs (they glow at night), balconies, fire escapes, ledges, rooftop solar panels and vents, curbs, lane lines, stop lines, manholes, bus stops, benches, planters, bike racks, parking meters, street signs and parked cars along the streets.
+- Nature: grass tufts, flowers, birch, cypress and autumn maple trees, flowering bushes, a snowy mountain top, foam along the shore and seagulls.
+- Places: harbor containers, bollards, lamps, a fish shop and boats that bob on the waves; airport terminal, runway lights and markings, two jets and baggage carts; bridge lamps, cable lights and red beacons; lighthouse rocks, fence and path; Palm Isle beach huts with tiki torches; beach toys.
+- People wear more kinds of hats, hair, glasses, skirts and bags, and come in different heights. A moon shows at night.

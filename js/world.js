@@ -423,6 +423,7 @@ function buildTerrain(scene) {
         if (forest > 0.3) col.lerp(new THREE.Color(0.24, 0.47, 0.22), smooth(0.3, 0.7, forest));
         if (slope > 0.45) col.lerp(new THREE.Color(0.52, 0.5, 0.46), smooth(0.45, 0.9, slope));
         if (h > 90) col.lerp(new THREE.Color(0.75, 0.74, 0.7), smooth(90, 115, h));
+        if (h > 98) col.lerp(new THREE.Color(0.95, 0.97, 1.0), smooth(98, 110, h + n * 6) * (slope > 0.9 ? 0.6 : 1));
       }
       const rk = idx(gi, gj);
       if (roadD[rk] < roadHW[rk] + 4) col.lerp(new THREE.Color(0.48, 0.44, 0.38), 0.75);
@@ -640,6 +641,7 @@ function buildTown(scene) {
       const wb = rnd() < 0.5 ? wallsA : wallsB;
       const colr = rpick(palette);
       addBuilding(wb, det, x0, x1, z0, z1, h, colr, rpick(roofPal));
+      lots.push({ x0, x1, z0, z1, h, y0: Y, color: colr, bx0, bx1, bz0, bz1, pizza: special === 'pizza' });
       if (special === 'pizza') { POI.pizza = { x: (x0 + x1) / 2, z: z1 + 7 }; signBoard(det, (x0 + x1) / 2, Y + 8.6, z1 + 0.2, 10, '#e63946'); }
       if (!tallest || h > tallest.h) tallest = { x0, x1, z0, z1, h };
     }
@@ -670,7 +672,8 @@ function buildTown(scene) {
     const mesh = new THREE.Mesh(wb.build(), m); mesh.castShadow = !G.lite; mesh.receiveShadow = true; scene.add(mesh);
   }
 }
-let townTrees = [];
+export let townTrees = [];
+export const lots = [];
 
 function signBoard(b, x, y, z, w, color) {
   b.box(w, 1.6, 0.3, x, y, z, color);
