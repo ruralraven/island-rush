@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G } from './state.js';
-import { makeCar, makePerson, animatePerson, makeDizzy, flashRed, flashBlue } from './models.js';
+import { makeCar, makePerson, animatePerson, makeDizzy, flashRed, flashBlue, setBrake } from './models.js';
 import { Vehicle } from './vehicles.js';
 import { paths, pathAt, nearestOnPath, ground, terrainH, lightState, lineOfSight, queryColliders, collide } from './world.js';
 import { clamp, lerp, angDiff, rand, pick } from './util.js';
@@ -71,6 +71,9 @@ function updateTraffic(dt) {
       t.pos.y = ground(t.pos.x, t.pos.z, t.pos.y + 1.5);
       t.yaw += angDiff(tmp.yaw, t.yaw) * (1 - Math.exp(-8 * dt));
       t.model.position.copy(t.pos); t.model.rotation.y = t.yaw;
+      const ud = t.model.userData;
+      if (ud.wr) for (const w of ud.wheels) w.w.rotation.x += t.speed * dt / ud.wr;
+      setBrake(t.model, target < t.speed - 0.6 && t.speed > 1);
     }
     // bump with player vehicle
     if (pv && pv.type !== 'heli' && pv.type !== 'boat') {
@@ -98,7 +101,7 @@ export function spawnPeds(n) {
     G.scene.add(model);
     const path = paths.peds[i % paths.peds.length];
     const idle = Math.random() < 0.15;
-    const p = { model, path, s: Math.random() * path.total, dir: Math.random() < 0.5 ? 1 : -1, speed: idle ? 0 : rand(1.1, 1.8), off: 0, offT: 0, state: 'walk', t: 0, phase: Math.random() * 10, pos: new THREE.Vector3(), yaw: 0, idle, kv: { x: 0, z: 0 }, dodgeCd: 0 };
+    const p = { model, path, s: Math.random() * path.total, dir: Math.random() < 0.5 ? 1 : -1, speed: idle ? 0 : rand(1.1, 1.8), off: 0, offT: 0, state: 'walk', t: 0, phase: Math.random() * 10, pos: new THREE.Vector3(), yaw: 0, idle, idleKind: model.userData.phone ? 'phone' : ['wave', 'look', 'look', 'cheer'][Math.random() * 4 | 0], kv: { x: 0, z: 0 }, dodgeCd: 0 };
     G.peds.push(p);
     placePed(p);
   }
@@ -165,7 +168,10 @@ function updatePeds(dt) {
       p.yaw += angDiff(p.idle ? ty + 1.2 : ty, p.yaw) * (1 - Math.exp(-6 * dt));
       p.model.position.copy(p.pos); p.model.rotation.set(0, p.yaw, 0);
       p.phase += dt * spd * 4.5;
-      if (p.idle) animatePerson(p.model, G.time * 3 + p.phase, 0.05, Math.sin(G.time * 0.5 + p.phase) > 0.85 ? 'cheer' : 'walk');
+      if (p.idle) {
+        const k = p.idleKind, on = Math.sin(G.time * 0.5 + p.phase) > (k === 'phone' ? -0.6 : 0.55);
+        animatePerson(p.model, G.time * 3 + p.phase, 0.05, on && k !== 'look' ? k : 'walk');
+      }
       else animatePerson(p.model, p.phase, 0.7);
     } else if (p.state === 'down') {
       // cartoon tumble, then lie there seeing stars

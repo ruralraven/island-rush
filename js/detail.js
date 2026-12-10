@@ -17,6 +17,7 @@ const rpick = a => a[(rnd() * a.length) | 0];
 const nightMats = []; // [material, kind]
 let gulls = null, gullData = [], boats = null, boatData = [], foamTex = null, moon = null;
 const used = []; // spots already taken by new things: [x, z, r]
+export const benchSpots = [];
 
 function free(x, z, r, opts = {}) {
   for (const c of queryColliders(x, z, r + 2)) {
@@ -239,6 +240,7 @@ export function initDetail(scene) {
       for (let k = 0; k < 5; k++) { const [px, pz] = P(-0.6 + k * 0.3, rr(-0.15, 0.15)); det.sphere(0.16, px, Y + 0.75 + rr(0, 0.1), pz, rpick(['#e91e63', '#ffeb3b', '#ab47bc', '#ff7043', '#ffffff']), 1, 1, 1, 6); }
       box(1.4, 0.1, 0.5, 0, 0.68, 0, '#558b2f');
     } else if (r < 0.48) { // bench facing the street
+      benchSpots.push([x, z, yaw]);
       box(1.9, 0.1, 0.5, 0, 0.48, 0.1, '#a1887f'); box(1.9, 0.5, 0.08, 0, 0.8, 0.35, '#a1887f');
       box(0.08, 0.48, 0.5, -0.85, 0.24, 0.1, '#37474f'); box(0.08, 0.48, 0.5, 0.85, 0.24, 0.1, '#37474f');
     } else if (r < 0.58) { // newspaper boxes

@@ -39,3 +39,10 @@ Your progress saves in your browser. It is made with [Three.js](https://threejs.
 - Nature: grass tufts, flowers, birch, cypress and autumn maple trees, flowering bushes, a snowy mountain top, foam along the shore and seagulls.
 - Places: harbor containers, bollards, lamps, a fish shop and boats that bob on the waves; airport terminal, runway lights and markings, two jets and baggage carts; bridge lamps, cable lights and red beacons; lighthouse rocks, fence and path; Palm Isle beach huts with tiki torches; beach toys.
 - People wear more kinds of hats, hair, glasses, skirts and bags, and come in different heights. A moon shows at night.
+
+## What's new in v5: close-up detail
+- Cars: wheels with rims and spokes that spin, license plates, door lines and handles, headlight rims, and brake lights that light up when a car slows down (traffic too). At night your car's headlights light up the road.
+- People: faces with eye whites, pupils, eyebrows, a nose and ears, plus hands, shirt collars and different shoes. Some people wave, some look at their phones, and some sit on benches.
+- Surfaces: grassy and sandy ground texture, tiled sidewalks, brick and concrete walls, wooden planks on the harbor pier, puddles and road cracks.
+- Effects: dust behind cars on dirt and sand, splashes when you jump in the water, boat wake and spray, chimney smoke, blowing leaves, sparkles around stars you still need, fireflies at night, and pools of light under street lamps.
+- The town now looks the same every time you load the game.

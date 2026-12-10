@@ -290,10 +290,16 @@ export const parked = []; // {kind, x, z, yaw}
 // ---------- Textures and materials ----------
 let mats = {};
 function makeMaterials() {
-  const noise = canvasTex(128, 128, (g, w, h) => {
+  const noise = canvasTex(256, 256, (g, w, h) => {
     const d = g.createImageData(w, h);
-    for (let i = 0; i < w * h; i++) { const v = 205 + Math.random() * 50; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, b = vnoise(x / 22, y / 22) * 14 + vnoise(x / 6 + 9, y / 6) * 8;
+      const v = Math.max(150, Math.min(255, 218 + b + Math.random() * 34 - 17));
+      d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255;
+    }
     g.putImageData(d, 0, 0);
+    for (let k = 0; k < 900; k++) { const x = Math.random() * w, y = Math.random() * h, v = Math.random() < 0.5 ? 170 : 255; g.fillStyle = `rgba(${v},${v},${v},0.55)`; g.fillRect(x, y, 1, 2 + Math.random() * 3); }
+    for (let k = 0; k < 120; k++) { g.fillStyle = 'rgba(120,120,120,0.35)'; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 0.8 + Math.random() * 1.4, 0, 7); g.fill(); }
   });
   const asphalt = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#4a4d52'; g.fillRect(0, 0, w, h);
@@ -305,22 +311,32 @@ function makeMaterials() {
     g.fillStyle = '#eeeeee'; g.fillRect(5, 0, 4, h); g.fillRect(w - 9, 0, 4, h);
     g.fillStyle = '#f2c230'; g.fillRect(w / 2 - 3, 0, 6, h * 0.55);
   });
-  const win = canvasTex(64, 64, (g, w, h) => {
+  const winTex = (brick) => canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#d8d8d8'; g.fillRect(0, 56, w, 8);
-    g.fillStyle = '#5c7ea8'; g.fillRect(10, 14, 44, 32);
-    g.fillStyle = '#88a8cc'; g.fillRect(10, 14, 20, 14);
-    g.fillStyle = '#c8c8c8'; g.fillRect(31, 14, 2, 32);
+    if (brick) {
+      for (let y = 0; y < h; y += 8) for (let x = -((y / 8) % 2) * 8; x < w; x += 16) { const v = 225 + Math.random() * 30 | 0; g.fillStyle = `rgb(${v},${v - 8},${v - 12})`; g.fillRect(x + 1, y + 1, 14, 6); }
+      g.fillStyle = 'rgba(150,140,130,0.6)'; for (let y = 0; y < h; y += 8) g.fillRect(0, y, w, 1);
+    } else {
+      for (let k = 0; k < 400; k++) { const v = 215 + Math.random() * 40 | 0; g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+      g.fillStyle = 'rgba(160,160,160,0.7)'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, h); g.fillRect(64, 0, 1, 22);
+    }
+    g.fillStyle = '#c9c9c9'; g.fillRect(0, 112, w, 16); g.fillStyle = '#e6e6e6'; g.fillRect(0, 112, w, 3);
+    g.fillStyle = '#d0d0d0'; g.fillRect(16, 24, 96, 68);
+    g.fillStyle = '#4f7193'; g.fillRect(20, 28, 88, 60);
+    g.fillStyle = '#7fa3c8'; g.fillRect(20, 28, 40, 26); g.fillStyle = '#9dbbdb'; g.fillRect(24, 31, 12, 8);
+    g.fillStyle = '#c8c8c8'; g.fillRect(62, 28, 4, 60); g.fillRect(20, 56, 88, 3);
+    g.fillStyle = '#bdbdbd'; g.fillRect(14, 88, 100, 6);
   });
+  const win = winTex(false), winB = winTex(true);
   const winLit = [];
   for (let v = 0; v < 2; v++) winLit.push(canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
     for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      if (Math.random() < 0.45) { g.fillStyle = rpick(['#ffd27a', '#fff0b8', '#ffc060', '#bfe3ff']); g.fillRect(x * 64 + 10, y * 64 + 14, 44, 32); }
+      if (Math.random() < 0.45) { g.fillStyle = ['#ffd27a', '#fff0b8', '#ffc060', '#bfe3ff'][Math.random() * 4 | 0]; g.fillRect(x * 64 + 10, y * 64 + 14, 44, 32); }
     }
   }));
   win.repeat.set(1, 1);
-  const wall = (lit) => new THREE.MeshLambertMaterial({ map: win, vertexColors: true, emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0 });
+  const wall = (lit, map = win) => new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0 });
   // windows texture repeats per 4m x 3.6m; the lit map repeats every 4 windows
   mats = {
     noise, asphalt, road,
@@ -330,13 +346,47 @@ function makeMaterials() {
     road: new THREE.MeshLambertMaterial({ map: road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     asphalt: new THREE.MeshLambertMaterial({ map: asphalt, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     paint: new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
-    wallA: wall(winLit[0]), wallB: wall(winLit[1]),
+    wallA: wall(winLit[0]), wallB: wall(winLit[1], winB),
     lamp: new THREE.MeshBasicMaterial({ color: 0xfff2c0 }),
     glass: new THREE.MeshLambertMaterial({ color: 0x9cc6e6, emissive: 0x335577, emissiveIntensity: 0.2 }),
   };
   return mats;
 }
 export function getMats() { return mats; }
+// A vertex-color material whose texture is laid out in world space (no UVs needed).
+export function worldTexMat(tex, scale, extra = {}) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, ...extra });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWS = { value: scale };
+    sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'uniform float uWS; varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      vec3 an = abs(vWN); vec2 wuv = an.y > 0.6 ? vWP.xz : (an.x > an.z ? vWP.zy : vWP.xy);
+      vec4 sampledDiffuseColor = texture2D(map, wuv * uWS); diffuseColor *= sampledDiffuseColor;`);
+  };
+  m.customProgramCacheKey = () => 'wtex' + scale;
+  return m;
+}
+let _sideTex = null;
+export function sidewalkTex() {
+  if (_sideTex) return _sideTex;
+  _sideTex = canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 700; k++) { const v = 205 + Math.random() * 50 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    g.fillStyle = 'rgba(120,120,120,0.55)'; g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); g.fillRect(0, 63, w, 2); g.fillRect(63, 0, 2, h);
+    g.strokeStyle = 'rgba(110,110,110,0.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(90, 70); g.lineTo(100, 84); g.lineTo(97, 100); g.stroke();
+  });
+  return _sideTex;
+}
+let _woodTex = null;
+export function woodTex() {
+  if (_woodTex) return _woodTex;
+  _woodTex = canvasTex(128, 128, (g, w, h) => {
+    for (let x = 0; x < w; x += 16) { const v = 200 + Math.random() * 40 | 0; g.fillStyle = `rgb(${v},${v - 20},${v - 45})`; g.fillRect(x, 0, 16, h); g.fillStyle = 'rgba(60,40,20,0.6)'; g.fillRect(x, 0, 1.5, h); }
+    for (let k = 0; k < 60; k++) { g.strokeStyle = 'rgba(90,60,30,0.25)'; g.beginPath(); const x = Math.random() * w; g.moveTo(x, Math.random() * h); g.lineTo(x + Math.random() * 2, Math.random() * h); g.stroke(); }
+    for (let k = 0; k < 8; k++) { g.fillStyle = 'rgba(50,30,15,0.7)'; g.fillRect((Math.random() * 8 | 0) * 16 + 7, Math.random() * h, 2, 2); }
+  });
+  return _woodTex;
+}
 
 // ---------- Build everything ----------
 let water, sky, stars, sun, hemi, lampsMesh, lightBulbs = {}, beam, clouds, shadowTarget;
@@ -665,7 +715,7 @@ function buildTown(scene) {
   townTrees = treesTown;
 
   const paintM = new THREE.Mesh(paint.build(), mats.paint); scene.add(paintM);
-  const sideM = new THREE.Mesh(side.build(), mats.vc); sideM.receiveShadow = true; scene.add(sideM);
+  const sideM = new THREE.Mesh(side.build(), worldTexMat(sidewalkTex(), 1 / 3)); sideM.receiveShadow = true; scene.add(sideM);
   const detM = new THREE.Mesh(det.build(), mats.vc); detM.castShadow = !G.lite; detM.receiveShadow = true; scene.add(detM);
   if (!glow.empty) { scene.add(new THREE.Mesh(glow.build(), mats.vcGlow)); }
   for (const [wb, m] of [[wallsA, mats.wallA], [wallsB, mats.wallB]]) {
@@ -674,6 +724,7 @@ function buildTown(scene) {
 }
 export let townTrees = [];
 export const lots = [];
+export const houseSpots = [];
 
 function signBoard(b, x, y, z, w, color) {
   b.box(w, 1.6, 0.3, x, y, z, color);
@@ -841,7 +892,7 @@ function buildParking(cx, cz, bx0, bx1, bz0, bz1, side, det) {
 
 // ---------- Landmarks ----------
 function buildLandmarks(scene) {
-  const det = new Builder(), glow = new Builder(), wb = new Builder(true);
+  const det = new Builder(), glow = new Builder(), wb = new Builder(true), dockB = new Builder();
   // Bridge
   const hA = terrainH(BRIDGE.x0, BRIDGE.z), hB = terrainH(BRIDGE.x1, BRIDGE.z), T = BRIDGE.top;
   const bh = (x) => x < BRIDGE.x0 + 30 ? lerp(hA, T, smooth(BRIDGE.x0, BRIDGE.x0 + 30, x)) : x > BRIDGE.x1 - 30 ? lerp(T, hB, smooth(BRIDGE.x1 - 30, BRIDGE.x1, x)) : T;
@@ -950,7 +1001,7 @@ function buildLandmarks(scene) {
     const bx = ux * (c - 14), bz = uz * (c - 14), ang = Math.atan2(ux, uz);
     const top = 1.7;
     const deck = (cx, cz, len, wid, yaw) => {
-      det.box(wid, 0.4, len, cx, top - 0.2, cz, '#a1785a', 0, yaw, 0);
+      dockB.box(wid, 0.4, len, cx, top - 0.2, cz, '#c4a07e', 0, yaw, 0);
       const s = Math.sin(yaw), co = Math.cos(yaw);
       for (let t = -len / 2; t <= len / 2; t += 4) for (const q of [-1, 1]) det.cyl(0.25, 0.25, 6, cx + s * t + co * q * (wid / 2 - 0.3), top - 3.2, cz + co * t - s * q * (wid / 2 - 0.3), '#6d4c41');
       const hw = Math.abs(s) * len / 2 + Math.abs(co) * wid / 2, hd = Math.abs(co) * len / 2 + Math.abs(s) * wid / 2;
@@ -1084,6 +1135,7 @@ function buildLandmarks(scene) {
   addRamp('park', 250, 220, -2.3, 16, 7, 4.5);
 
   scene.add(new THREE.Mesh(det.build(), mats.vc));
+  { const dm = new THREE.Mesh(dockB.build(), worldTexMat(woodTex(), 1 / 4)); dm.receiveShadow = true; scene.add(dm); }
   if (!glow.empty) scene.add(new THREE.Mesh(glow.build(), mats.vcGlow));
   if (!wb.empty) scene.add(new THREE.Mesh(wb.build(), mats.wallA));
 }
@@ -1184,7 +1236,7 @@ function buildNature(scene) {
     const h = okSpot(x, z, 2.6); if (h === null) continue;
     if (Math.abs(terrainH(x + 4, z) - terrainH(x - 4, z)) > 2.5) continue;
     const yaw = Math.atan2(fz * side, -fx * side) * 0 + Math.atan2(-(-fz * side), -(fx * side));
-    lists.house.push([x, h - 0.2, z, 1, Math.atan2(p.x - x, p.z - z)]);
+    lists.house.push([x, h - 0.2, z, 1, Math.atan2(p.x - x, p.z - z)]); houseSpots.push([x, h - 0.2, z, Math.atan2(p.x - x, p.z - z)]);
     addCollider({ type: 'box', x0: x - 4.5, x1: x + 4.5, z0: z - 4.5, z1: z + 4.5, top: h + 5, roof: false, building: true });
   }
   for (const [x, z] of townTrees) lists.round.push([x, TOWN_Y + 0.3, z, rr(0.75, 1)]);

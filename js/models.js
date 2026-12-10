@@ -28,7 +28,22 @@ Object.assign(VEH, {
 });
 export const GARAGE = ['sunny', 'taxi', 'rocket', 'pickup', 'buggy', 'bike', 'boat', 'heli'];
 
-const wheelGeo = (() => { const b = new Builder(); b.cyl(0.4, 0.4, 0.3, 0, 0, 0, '#222222', 0, 0, Math.PI / 2, 12); b.cyl(0.2, 0.2, 0.32, 0, 0, 0, '#bdbdbd', 0, 0, Math.PI / 2, 8); return b.build(); })();
+const wheelGeo = (() => {
+  const b = new Builder();
+  b.cyl(0.4, 0.4, 0.3, 0, 0, 0, '#1c1c1c', 0, 0, Math.PI / 2, 14);
+  b.cyl(0.34, 0.34, 0.31, 0, 0, 0, '#2a2a2a', 0, 0, Math.PI / 2, 14);
+  b.cyl(0.25, 0.25, 0.32, 0, 0, 0, '#cfd8dc', 0, 0, Math.PI / 2, 12);
+  for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; for (const sx of [-0.165, 0.165]) b.box(0.03, 0.05, 0.42, sx, Math.sin(a) * 0.1, Math.cos(a) * 0.1, '#78909c', a, 0, 0); }
+  b.cyl(0.08, 0.08, 0.36, 0, 0, 0, '#eceff1', 0, 0, Math.PI / 2, 8);
+  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; b.box(0.31, 0.06, 0.06, 0, Math.sin(a) * 0.4, Math.cos(a) * 0.4, '#111111', a, 0, 0); }
+  return b.build();
+})();
+export const brakeMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+// swap a car's light mesh to bright when braking (no extra draw calls)
+export function setBrake(model, on) {
+  const lm = model.userData.lights; if (!lm || model.userData.braking === on) return;
+  model.userData.braking = on; lm.material = on ? brakeMat : getMats().vcGlow;
+}
 export const flashRed = new THREE.MeshBasicMaterial({ color: 0xff1744 });
 export const flashBlue = new THREE.MeshBasicMaterial({ color: 0x2979ff });
 
@@ -83,6 +98,14 @@ export function makeCar(kind, color, opts = {}) {
     lights.box(0.45, 0.18, 0.06, s * (W / 2 - 0.35), bodyY + 0.1, -L / 2 - 0.16, '#ff1744');
   }
   b.box(0.9, 0.18, 0.04, 0, bodyY - 0.15, L / 2 + 0.16, '#212121');
+  // license plates, door seams and handles, headlight rims
+  for (const sz of [1, -1]) { b.box(0.62, 0.22, 0.04, 0, bodyY - bodyH / 2 + 0.32, sz * (L / 2 + 0.17), '#fafafa'); b.box(0.48, 0.07, 0.045, 0, bodyY - bodyH / 2 + 0.32, sz * (L / 2 + 0.172), '#1a237e'); }
+  if (cabL > 0 && kind !== 'kart') for (const sx of [1, -1]) {
+    b.box(0.03, bodyH * 0.8, 0.04, sx * (W / 2 + 0.012), bodyY, cabZ + cabL / 2 - 0.05, '#1f1f1f');
+    b.box(0.03, bodyH * 0.8, 0.04, sx * (W / 2 + 0.012), bodyY, cabZ - (cabL > 2.4 ? 0.1 : cabL / 2 - 0.1), '#1f1f1f');
+    b.box(0.05, 0.06, 0.22, sx * (W / 2 + 0.025), bodyY + bodyH * 0.25, cabZ + cabL / 2 - 0.45, '#cfd8dc');
+  }
+  for (const s of [-1, 1]) b.box(0.55, 0.28, 0.05, s * (W / 2 - 0.35), bodyY + 0.1, L / 2 + 0.14, '#9e9e9e');
   if (kind === 'hover') for (const [x, z] of [[1, 1.5], [-1, 1.5], [1, -1.5], [-1, -1.5]]) { lights.cyl(0.55, 0.45, 0.14, x, 0.62, z, '#00e5ff', 0, 0, 0, 14); lights.cyl(0.9, 0.9, 0.04, x, 0.1, z, '#18ffff', 0, 0, 0, 14); }
   const wheels = [];
   const wPos = [[wx, wz], [-wx, wz], [wx, -wz], [-wx, -wz]];
@@ -91,7 +114,7 @@ export function makeCar(kind, color, opts = {}) {
   }
   const body = new THREE.Mesh(b.build(), m.vc); body.castShadow = true;
   const lm = new THREE.Mesh(lights.build(), m.vcGlow);
-  g.add(body, lm);
+  g.add(body, lm); g.userData.lights = lm;
   if (!opts.merged) for (const [x, z] of wPos) {
     const piv = new THREE.Group(); piv.position.set(x, 0.4 * wr, z);
     const w = new THREE.Mesh(wheelGeo, m.vc); w.scale.setScalar(wr); w.castShadow = true; piv.add(w); g.add(piv);
@@ -189,7 +212,16 @@ const pick = a => a[(Math.random() * a.length) | 0];
 const legGeo = new THREE.BoxGeometry(0.22, 0.9, 0.25).translate(0, -0.45, 0);
 const armGeo = new THREE.BoxGeometry(0.16, 0.64, 0.18).translate(0, -0.3, 0);
 const shoeGeo = new THREE.BoxGeometry(0.24, 0.12, 0.34).translate(0, -0.86, 0.04);
+const limbCache = new Map();
+function limbGeo(kind, a, b) { // one mesh per limb with vertex colors: sleeve + hand, or leg + shoe
+  const key = kind + a + b; if (limbCache.has(key)) return limbCache.get(key);
+  const g = new Builder();
+  if (kind === 'arm') { g.box(0.16, 0.5, 0.18, 0, -0.22, 0, a); g.box(0.13, 0.16, 0.14, 0, -0.55, 0.01, b); }
+  else { g.box(0.22, 0.82, 0.25, 0, -0.41, 0, a); g.box(0.24, 0.12, 0.34, 0, -0.86, 0.04, b); }
+  const geo = g.build(); limbCache.set(key, geo); return geo;
+}
 const matCache = new Map();
+const phoneGeo = (() => { const b = new Builder(); b.box(0.09, 0.16, 0.03, 0, 0, 0, '#212121'); b.box(0.07, 0.12, 0.01, 0, 0, 0.017, '#4fc3f7'); return b.build(); })();
 function lam(c) { if (!matCache.has(c)) matCache.set(c, new THREE.MeshLambertMaterial({ color: c })); return matCache.get(c); }
 export function makePerson(o = {}) {
   const m = getMats();
@@ -202,8 +234,13 @@ export function makePerson(o = {}) {
   b.box(0.38, 0.38, 0.36, 0, 1.9, 0, skin);
   b.box(0.4, 0.14, 0.38, 0, 2.12, -0.01, hair);
   b.box(0.4, 0.26, 0.08, 0, 1.98, -0.17, hair);
-  b.box(0.07, 0.07, 0.02, -0.09, 1.93, 0.185, '#1a1a1a'); b.box(0.07, 0.07, 0.02, 0.09, 1.93, 0.185, '#1a1a1a');
-  b.box(0.14, 0.04, 0.02, 0, 1.82, 0.185, '#b5655a');
+  b.box(0.1, 0.08, 0.02, -0.09, 1.93, 0.182, '#ffffff'); b.box(0.1, 0.08, 0.02, 0.09, 1.93, 0.182, '#ffffff');
+  b.box(0.05, 0.06, 0.02, -0.08, 1.925, 0.19, '#1a1a1a'); b.box(0.05, 0.06, 0.02, 0.1, 1.925, 0.19, '#1a1a1a');
+  b.box(0.1, 0.025, 0.02, -0.09, 1.995, 0.185, hair); b.box(0.1, 0.025, 0.02, 0.09, 1.995, 0.185, hair);
+  b.box(0.06, 0.08, 0.05, 0, 1.87, 0.195, skin);
+  b.box(0.14, 0.035, 0.02, 0, 1.8, 0.185, '#b5655a');
+  b.box(0.04, 0.1, 0.08, -0.205, 1.9, 0, skin); b.box(0.04, 0.1, 0.08, 0.205, 1.9, 0, skin);
+  b.box(0.3, 0.06, 0.02, 0, 1.6, 0.165, shirt === '#ffffff' ? '#e0e0e0' : '#ffffff');
   if (o.cap) { b.box(0.42, 0.12, 0.42, 0, 2.17, 0, o.cap); b.box(0.36, 0.05, 0.25, 0, 2.13, 0.3, o.cap); }
   if (o.backpack) b.box(0.42, 0.48, 0.18, 0, 1.3, -0.25, o.backpack);
   const npc = Object.keys(o).length === 0;
@@ -222,10 +259,12 @@ export function makePerson(o = {}) {
   const body = new THREE.Mesh(b.build(), m.vc); body.castShadow = true;
   g.add(body);
   const mk = (geo, mt, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); const mm = new THREE.Mesh(geo, mt); mm.castShadow = true; p.add(mm); g.add(p); return p; };
-  const legL = mk(legGeo, lam(pants), -0.13, 0.95), legR = mk(legGeo, lam(pants), 0.13, 0.95);
-  legL.add(new THREE.Mesh(shoeGeo, lam('#212121'))); legR.add(new THREE.Mesh(shoeGeo, lam('#212121')));
-  const armL = mk(armGeo, lam(shirt), -0.37, 1.58), armR = mk(armGeo, lam(shirt), 0.37, 1.58);
-  g.userData = { legL, legR, armL, armR, body };
+  const shoe = o.shoe || (npc ? pick(['#212121', '#212121', '#ffffff', '#6d4c41', '#c62828']) : '#212121');
+  const lg = limbGeo('leg', pants, shoe), ag = limbGeo('arm', shirt, skin);
+  const legL = mk(lg, m.vc, -0.13, 0.95), legR = mk(lg, m.vc, 0.13, 0.95);
+  const armL = mk(ag, m.vc, -0.37, 1.58), armR = mk(ag, m.vc, 0.37, 1.58);
+  if (o.phone || (npc && Math.random() < 0.12)) { const ph = new THREE.Mesh(phoneGeo, m.vc); ph.position.set(0, -0.6, 0.08); armR.add(ph); g.userData_phone = ph; }
+  g.userData = { legL, legR, armL, armR, body, phone: g.userData_phone || null }; delete g.userData_phone;
   if (npc) g.scale.setScalar(0.9 + Math.random() * 0.16);
   return g;
 }
@@ -236,6 +275,8 @@ export function animatePerson(p, phase, amt, mode = 'walk') {
     u.armL.rotation.x = -Math.PI + Math.sin(phase) * 1.4; u.armR.rotation.x = -Math.PI - Math.sin(phase) * 1.4;
     return;
   }
+  if (mode === 'wave') { u.legL.rotation.x = u.legR.rotation.x = 0; u.armL.rotation.x = 0; u.armL.rotation.z = 0; u.armR.rotation.x = -2.7; u.armR.rotation.z = 0.25 + Math.sin(phase * 4) * 0.35; return; }
+  if (mode === 'phone') { u.legL.rotation.x = u.legR.rotation.x = 0; u.armL.rotation.x = Math.sin(phase) * 0.05; u.armL.rotation.z = 0; u.armR.rotation.x = -2.2; u.armR.rotation.z = 0.75; return; }
   if (mode === 'sit') { u.legL.rotation.x = u.legR.rotation.x = -1.4; u.armL.rotation.x = u.armR.rotation.x = -1.0; return; }
   if (mode === 'air') { u.legL.rotation.x = 0.5; u.legR.rotation.x = -0.3; u.armL.rotation.x = u.armR.rotation.x = -2.6; u.armL.rotation.z = -0.3; u.armR.rotation.z = 0.3; return; }
   if (mode === 'cheer') { u.armL.rotation.x = u.armR.rotation.x = -2.9 + Math.sin(phase * 3) * 0.3; u.legL.rotation.x = u.legR.rotation.x = 0; return; }

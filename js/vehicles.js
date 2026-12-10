@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G } from './state.js';
-import { VEH, makeVehicleModel } from './models.js';
+import { VEH, makeVehicleModel, setBrake } from './models.js';
 import { ground, terrainH, collide, nearProps, knockProp, waveH, onRamp } from './world.js';
 import { clamp, lerp, angDiff } from './util.js';
 
@@ -33,6 +33,7 @@ export class Vehicle {
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get fwdSpeed() { return this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw); }
   update(dt, c) {
+    this.braking = ((c.throttle < -0.1 && (this.fwdSpeed || 0) > 1) || (c.handbrake && Math.abs(this.fwdSpeed || 0) > 1));
     if (this.type === 'heli') this.updateHeli(dt, c);
     else if (this.type === 'boat') this.updateBoat(dt, c);
     else this.updateCar(dt, c);
@@ -211,6 +212,11 @@ export class Vehicle {
     if (this.type === 'heli') m.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     else m.rotation.set(-this.pitch, this.yaw, -this.roll, 'YXZ');
     if (this.sunk > 0) m.rotation.z += this.sunk * 0.3;
+    if (m.userData.lights && dt > 0) {
+      const sp = Math.abs(this.fwdSpeed), dec = ((this.lastSp ?? sp) - sp) / dt; this.lastSp = sp;
+      if ((dec > 5 && sp > 0.8) || this.braking) this.brakeT = 0.35; else this.brakeT = Math.max(0, (this.brakeT || 0) - dt);
+      setBrake(m, this.brakeT > 0);
+    }
     const wr = m.userData.wr;
     if (wr) {
       const spinAmt = this.fwdSpeed * dt / wr;
