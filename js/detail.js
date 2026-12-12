@@ -6,6 +6,7 @@ import { Builder, canvasTex, mat, smooth, lerp } from './util.js';
 import {
   TOWN_Y, TX, TZ, ROAD_HW, TOWN, AIRPORT, BRIDGE, SMALL, PEAK, POI, lots, townTrees, props, parked, starSpots, coinSpots,
   skyscrapers, chunked, terrainH, isRoad, inTown, coastR, queryColliders, addCollider, getMats, waveH,
+  swayMat,
 } from './world.js';
 
 // own seeded random so the details are the same every time
@@ -517,7 +518,7 @@ export function initDetail(scene) {
       const buckets = new Map();
       for (const it of lists[kind]) { const kk = Math.floor(it[0] / CH) * 1000 + Math.floor(it[2] / CH); if (!buckets.has(kk)) buckets.set(kk, []); buckets.get(kk).push(it); }
       for (const [, items] of buckets) {
-        const im = new THREE.InstancedMesh(geos[kind], m.vc, items.length);
+        const im = new THREE.InstancedMesh(geos[kind], swayMat(m.vc, kind === 'tuft' ? 0.35 : kind === 'flower' ? 0.25 : kind === 'fbush' ? 0.03 : 0.005), items.length);
         let cx = 0, cz = 0;
         items.forEach(([x, h, z, s], n) => { im.setMatrixAt(n, mat(x, h - 0.05, z, rr(0, 6.28), s, s * (kind === 'tuft' ? rr(0.8, 1.4) : 1), s)); im.setColorAt(n, tint[kind]()); cx += x; cz += z; });
         im.castShadow = !lite && (kind === 'birch' || kind === 'cypress' || kind === 'maple');

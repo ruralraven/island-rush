@@ -336,13 +336,13 @@ function makeMaterials() {
     }
   }));
   win.repeat.set(1, 1);
-  const wall = (lit, map = win) => new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffffff, emissiveMap: lit, emissiveIntensity: 0 });
+  const wall = (lit, map = win) => new THREE.MeshLambertMaterial({ map, vertexColors: true, emissive: 0xffe2b8, emissiveMap: lit, emissiveIntensity: 0 });
   // windows texture repeats per 4m x 3.6m; the lit map repeats every 4 windows
   mats = {
     noise, asphalt, road,
     terrain: new THREE.MeshLambertMaterial({ vertexColors: true, map: noise }),
     vc: new THREE.MeshLambertMaterial({ vertexColors: true }),
-    vcGlow: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffe9a8, emissiveIntensity: 0 }),
+    vcGlow: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffd590, emissiveIntensity: 0 }),
     road: new THREE.MeshLambertMaterial({ map: road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     asphalt: new THREE.MeshLambertMaterial({ map: asphalt, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     paint: new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
@@ -353,6 +353,25 @@ function makeMaterials() {
   return mats;
 }
 export function getMats() { return mats; }
+// v6.1 wind: instanced plants bend more the higher a vertex is above the plant's base
+export const windU = { value: 0 };
+const swayCache = new Map();
+export function swayMat(base, amp) {
+  const key = base.uuid + amp; if (swayCache.has(key)) return swayCache.get(key);
+  const m = base.clone();
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uWind = windU;
+    sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = vec3(position);
+      #ifdef USE_INSTANCING
+      float sw = max(position.y, 0.0); vec2 ip = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+      float ph = uWind * 1.7 + ip.x * 0.071 + ip.y * 0.053;
+      float gust = 0.7 + 0.3 * sin(uWind * 0.4 + ip.x * 0.01);
+      transformed.x += sin(ph) * ${amp.toFixed(4)} * sw * sw * gust; transformed.z += sin(ph * 0.83 + 1.3) * ${(amp * 0.7).toFixed(4)} * sw * sw * gust;
+      #endif`);
+  };
+  m.customProgramCacheKey = () => 'sway' + amp;
+  swayCache.set(key, m); return m;
+}
 // A vertex-color material whose texture is laid out in world space (no UVs needed).
 export function worldTexMat(tex, scale, extra = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, ...extra });
@@ -501,10 +520,10 @@ function buildTerrain(scene) {
 function buildWater(scene) {
   const geo = new THREE.PlaneGeometry(2600, 2600, G.lite ? 70 : 130, G.lite ? 70 : 130).rotateX(-Math.PI / 2);
   const m = new THREE.MeshPhongMaterial({ color: 0x1f8fb0, specular: 0x4a6a78, shininess: 60, transparent: true, opacity: 0.82, depthWrite: true });
-  m.userData.time = { value: 0 };
+  m.userData.time = { value: 0 }; m.userData.sky = { value: new THREE.Color(0.7, 0.85, 1) }; m.userData.day = { value: 1 };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = m.userData.time;
-    sh.vertexShader = 'uniform float uTime;\nfloat wv(vec2 p){return sin(p.x*0.045+uTime*1.1)*0.22+sin(p.y*0.06+uTime*1.4)*0.18+sin((p.x+p.y)*0.11+uTime*2.1)*0.07;}\n' + sh.vertexShader;
+    sh.vertexShader = 'uniform float uTime;\nfloat wv(vec2 p){return sin(p.x*0.045+uTime*1.1)*0.22+sin(p.y*0.06+uTime*1.4)*0.18+sin((p.x+p.y)*0.11+uTime*2.1)*0.07+sin((p.x*0.7-p.y)*0.21+uTime*2.9)*0.035;}\nvarying vec2 vWp;\n' + sh.vertexShader;
     sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', `
       vec2 wp0 = (modelMatrix * vec4(position,1.0)).xz;
       float e = 1.0;
@@ -512,7 +531,14 @@ function buildWater(scene) {
       #ifdef USE_TANGENT
       vec3 objectTangent = vec3( tangent.xyz );
       #endif`);
-    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = vec3(position); transformed.y += wv(wp0);`);
+    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = vec3(position); transformed.y += wv(wp0); vWp = wp0;`);
+    sh.uniforms.uSky = m.userData.sky; sh.uniforms.uDay = m.userData.day;
+    sh.fragmentShader = 'uniform float uTime; uniform vec3 uSky; uniform float uDay; varying vec2 vWp;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+      outgoingLight = mix(outgoingLight, uSky, clamp(fr * 0.75, 0.0, 0.7));
+      float sp = pow(max(sin(vWp.x * 1.3 + uTime * 2.7) * sin(vWp.y * 1.7 - uTime * 2.1) * sin((vWp.x - vWp.y) * 0.9 + uTime), 0.0), 18.0);
+      outgoingLight += vec3(1.0, 0.97, 0.85) * sp * 0.9 * uDay;
+      #include <opaque_fragment>`);
   };
   water = new THREE.Mesh(geo, m); water.renderOrder = 1;
   scene.add(water);
@@ -522,11 +548,27 @@ function buildSky(scene) {
   const geo = new THREE.SphereGeometry(1800, 32, 16);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3a8fe0) }, hor: { value: new THREE.Color(0xbfe6ff) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff3c4) } },
+    uniforms: { top: { value: new THREE.Color(0x3a8fe0) }, hor: { value: new THREE.Color(0xbfe6ff) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff3c4) }, uTime: { value: 0 }, dusk: { value: 0 }, nightK: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vP;
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; uniform float uTime; uniform float dusk; uniform float nightK; varying vec3 vP;
+      float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hs(i), hs(i+vec2(1.0,0.0)), f.x), mix(hs(i+vec2(0.0,1.0)), hs(i+vec2(1.0,1.0)), f.x), f.y); }
+      float fb(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a*ns(p); p *= 2.03; a *= 0.5; } return v; }
       void main(){ float h = max(vP.y,0.0); vec3 c = mix(hor, top, pow(h,0.55)); if (vP.y<0.0) c = hor*0.9;
-      float s = max(dot(vP, normalize(sunDir)),0.0); c += sunCol*pow(s,900.0)*2.5 + sunCol*pow(s,12.0)*0.25; gl_FragColor = vec4(c,1.0); }`,
+      vec3 sd = normalize(sunDir); float s = max(dot(vP, sd),0.0);
+      // sunrise / sunset glow: a warm band on the horizon, strongest toward the sun
+      float az = max(dot(normalize(vec3(vP.x, 0.0, vP.z) + 1e-4), normalize(vec3(sd.x, 0.0, sd.z) + 1e-4)), 0.0);
+      c += vec3(1.0, 0.42, 0.18) * dusk * exp(-h * 6.0) * (0.25 + 0.75 * pow(az, 3.0)) + vec3(0.85, 0.35, 0.65) * dusk * exp(-h * 2.5) * 0.12;
+      c += sunCol*pow(s,900.0)*2.5 + sunCol*pow(s,12.0)*0.25;
+      // drifting cloud layer
+      if (vP.y > 0.015) {
+        vec2 uv = vP.xz / (vP.y + 0.1) * 1.4 + vec2(uTime * 0.006, uTime * 0.003);
+        float n = fb(uv); float cov = smoothstep(0.52, 0.8, n) * smoothstep(0.015, 0.16, vP.y);
+        vec3 cc = mix(vec3(1.0), vec3(1.0, 0.68, 0.5), dusk) * mix(1.0, 0.2, nightK) + sunCol * pow(s, 5.0) * 0.5;
+        cc *= 0.82 + 0.18 * smoothstep(0.55, 0.9, n);
+        c = mix(c, cc, cov * 0.8);
+      }
+      gl_FragColor = vec4(c,1.0); }`,
   });
   sky = new THREE.Mesh(geo, m); sky.renderOrder = -1; scene.add(sky);
   const sp = [];
@@ -708,7 +750,7 @@ function buildTown(scene) {
   const poleG = new THREE.CylinderGeometry(0.1, 0.14, 6, 6).translate(0, 3, 0);
   const headG = new THREE.BoxGeometry(0.5, 0.25, 1.2).translate(0, 6, 0.5);
   const poles = new THREE.InstancedMesh(poleG, new THREE.MeshLambertMaterial({ color: 0x3a3f46 }), lampPos.length);
-  lampsMesh = new THREE.InstancedMesh(headG, new THREE.MeshLambertMaterial({ color: 0xdddddd, emissive: 0xffe3a0, emissiveIntensity: 0 }), lampPos.length);
+  lampsMesh = new THREE.InstancedMesh(headG, new THREE.MeshLambertMaterial({ color: 0xdddddd, emissive: 0xffc070, emissiveIntensity: 0 }), lampPos.length);
   lampPos.forEach(([x, z, r], k) => { const m = mat(x, Y + 0.3, z, r); poles.setMatrixAt(k, m); lampsMesh.setMatrixAt(k, m); });
   scene.add(poles, lampsMesh);
   POI.lampPos = lampPos;
@@ -1250,7 +1292,7 @@ function buildNature(scene) {
     const buckets = new Map();
     for (const it of lists[kind]) { const k = Math.floor(it[0] / CH) * 100 + Math.floor(it[2] / CH); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(it); }
     for (const [, items] of buckets) {
-      const im = new THREE.InstancedMesh(geos[kind], kind === 'house' ? mats.vcGlow : mats.vc, items.length);
+      const im = new THREE.InstancedMesh(geos[kind], kind === 'house' ? mats.vcGlow : kind === 'rock' ? mats.vc : swayMat(mats.vc, kind === 'bush' ? 0.03 : kind === 'palm' ? 0.006 : 0.005), items.length);
       let cx = 0, cz = 0;
       items.forEach((it, n) => {
         const [x, h, z, s, yaw] = it;
@@ -1466,7 +1508,8 @@ export function updateWorld(dt, camPos, focus) {
   sky.material.uniforms.top.value.copy(top);
   const hor = new THREE.Color().setRGB(lerp(0.08, 0.75, day), lerp(0.1, 0.9, day), lerp(0.22, 1.0, day)).lerp(new THREE.Color(1, 0.6, 0.35), dusk * 0.7);
   sky.material.uniforms.hor.value.copy(hor);
-  sky.material.uniforms.sunDir.value.copy(sd);
+  sky.material.uniforms.sunDir.value.copy(sd); sky.material.uniforms.uTime.value = G.time; sky.material.uniforms.dusk.value = dusk; sky.material.uniforms.nightK.value = G.night;
+  windU.value = G.time;
   sky.material.uniforms.sunCol.value.setRGB(1, lerp(0.95, 0.7, dusk), lerp(0.8, 0.5, dusk)).multiplyScalar(sd.y > -0.05 ? 1 : 0);
   G.scene.fog.color.copy(hor);
   stars.material.opacity = smooth(0.45, 0.9, G.night);
@@ -1476,7 +1519,8 @@ export function updateWorld(dt, camPos, focus) {
   mats.wallA.emissiveIntensity = lit * 0.95; mats.wallB.emissiveIntensity = lit * 0.95;
   mats.vcGlow.emissiveIntensity = lit * 0.5;
   lampsMesh.material.emissiveIntensity = lit * 1.6;
-  water.material.color.setRGB(lerp(0.03, 0.12, day), lerp(0.12, 0.56, day), lerp(0.2, 0.69, day));
+  water.material.color.setRGB(lerp(0.03, 0.1, day), lerp(0.12, 0.5, day), lerp(0.2, 0.66, day));
+  water.material.userData.sky.value.copy(hor).lerp(top, 0.3); water.material.userData.day.value = day;
   if (beam) { beam.material.opacity = lit * 0.22; beam.rotation.y = G.time * 0.8; }
   // traffic lights (only when they change)
   const phase = Math.floor(G.time * 4);
