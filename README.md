@@ -40,6 +40,13 @@ Your progress saves in your browser. It is made with [Three.js](https://threejs.
 - Places: harbor containers, bollards, lamps, a fish shop and boats that bob on the waves; airport terminal, runway lights and markings, two jets and baggage carts; bridge lamps, cable lights and red beacons; lighthouse rocks, fence and path; Palm Isle beach huts with tiki torches; beach toys.
 - People wear more kinds of hats, hair, glasses, skirts and bags, and come in different heights. A moon shows at night.
 
+## What's new in v6
+- **Motorcycles:** Zip Scooter ($300), Trail Dirt Bike ($1,400, great off-road, Jump to hop), Road King Cruiser ($2,400, heavy and steady), Bolt Sport Bike ($4,500, fast and twitchy). Sold at the Car Dealer; a dirt bike waits at the mountain trail and a scooter by the plaza. The rider leans in turns.
+- **Police on water and in the air:** with a wanted level on the water, police boats chase, bump and box you in (stay still = busted). At 3+ stars a police helicopter follows with a spotlight that keeps your stars up. Hide under the bridge, a roof, or go inside to break its sight. Cartoon only, nobody shoots. Both show on the minimap.
+- **Jobs:** walk to a job marker, press E (or tap) to start a shift. Delivery Driver (town depot), Fishing (harbor pier: cast, then press E when the hook is in the green), Construction Worker (site east of town), Shop Clerk (inside Corner Shop), Office Worker (Sky Needle offices), Taxi Driver (existing taxi job, now with a shift bonus). Paid per task plus a bonus after 5.
+- **Walk-in buildings:** skyscraper lobbies with elevators to an office floor and the roof, the Gas & Go shop, the Police Station, Corner Shop, Sunny Snacks and Island Toys. Press E at the door to go in or out.
+- **All robbery and job spots are on the ground** (the Gas & Go robbery spot moved off the canopy roof).
+
 ## What's new in v5: close-up detail
 - Cars: wheels with rims and spokes that spin, license plates, door lines and handles, headlight rims, and brake lights that light up when a car slows down (traffic too). At night your car's headlights light up the road.
 - People: faces with eye whites, pupils, eyebrows, a nose and ears, plus hands, shirt collars and different shoes. Some people wave, some look at their phones, and some sit on benches.

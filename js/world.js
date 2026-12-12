@@ -782,6 +782,7 @@ function buildStation(x0, x1, z0, z1, det, glow, wb) {
   det.box(x1 - x0, 1.6, 0.4, cx, Y + 9.5, z1 + 0.25, '#1d3557');
   glow.box(8, 0.7, 0.45, cx, Y + 9.5, z1 + 0.3, '#ffffff');
   POI.station = { x: cx, z: z1 + 8 };
+  POI.stationLot = { x0, x1, z0, z1 };
 }
 function buildPlaza(cx, cz, bx0, bx1, bz0, bz1, side, det, trees) {
   const Y = TOWN_Y;
@@ -1076,7 +1077,9 @@ function buildLandmarks(scene) {
     glow.box(8, 1.2, 0.2, gx, gy + 5.6, gz - 5.8, '#43a047');
     addCollider({ type: 'box', x0: gx - 7, x1: gx + 7, z0: gz - 12, z1: gz - 6, top: gy + 4.9, roof: true, building: true });
     addCollider({ type: 'box', x0: gx - 9, x1: gx + 9, z0: gz - 6, z1: gz + 4, top: gy + 6, roof: true, bottom: gy + 5.2 });
-    POI.gas = { x: gx, z: gz - 3, name: 'Gas & Go' };
+    // v6: the robbery spot is on the ground just outside (east of) the canopy, the shop door is enterable
+    POI.gas = { x: gx + 12.5, z: gz - 2, name: 'Gas & Go' };
+    POI.gasShop = { x: gx, z: gz - 6, y: gy + 0.2 };
     icons.push({ x: gx, z: gz, icon: '⛽', label: 'Gas & Go' });
   }
   // Small island: villa, palms, treasure

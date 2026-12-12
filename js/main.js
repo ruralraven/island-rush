@@ -15,6 +15,10 @@ import { initInput, readInput, input, takePressed, clearKeys } from './input.js'
 import { initAudio, updateAudio, sfx, setMuted } from './audio.js';
 import { ui, updateHud, drawBigMap, mapClickToWorld } from './hud.js';
 import { clamp, lerp, angDiff } from './util.js';
+import { initInteriors, updateInteriors, interiorPrompt, interiorUse, exitRoom, enterRoom, rooms as _rooms, doors as _doors } from './interiors.js';
+import { initJobs, updateJobs, jobPrompt, jobUse, endShift, jobMarkers as _jobMarkers } from './jobs.js';
+import { initChase, updateChase, clearChase, spawnPoliceBoat, playerCovered } from './chase.js';
+import { roads as _roadsAll, TX as _TX, TZ as _TZ } from './world.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -72,9 +76,13 @@ function respawnVehicle(v) {
 // ---------- Boot ----------
 const steps = [
   ['Building the island…', () => buildWorld(scene)],
-  ['Parking the cars…', () => { for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
+  ['Parking the cars…', () => {
+    // v6 motorcycles to find: a dirt bike at the mountain trail, a scooter in town
+    { const mtn = _roadsAll.find(r => r.name === 'Mountain Road'); if (mtn) { const a = mtn.pts[2], b = mtn.pts[3]; const yaw = Math.atan2(b.x - a.x, b.z - a.z); parked.push({ kind: 'dirtbike', x: a.x + Math.cos(yaw) * 9, z: a.z - Math.sin(yaw) * 9, yaw }); POI.dirtbike = { x: a.x + Math.cos(yaw) * 9, z: a.z - Math.sin(yaw) * 9 }; } }
+    parked.push({ kind: 'scooter', x: POI.plaza.x + 9, z: POI.plaza.z - 4, yaw: Math.PI / 2 }); POI.scooter = { x: POI.plaza.x + 9, z: POI.plaza.z - 4 }; for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
+  ['Opening the doors…', () => { initInteriors(scene); initJobs(scene); initChase(scene, events); }],
   ['Adding little details…', () => { initDetail(scene); initEffects(scene); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
@@ -173,6 +181,7 @@ function nearestSafe() {
 }
 function unstick() {
   const p = G.player;
+  if (G.indoor) { exitRoom(); return; }
   if (p.inVehicle) { p.vehicle.flipUpright(); const q = { x: p.vehicle.pos.x, z: p.vehicle.pos.z }; collide(q, 2.5, p.vehicle.pos.y); p.vehicle.pos.x = q.x; p.vehicle.pos.z = q.z; return; }
   const s = nearestSafe(); p.teleport(s.x, s.z); ui.toast(`You are at ${s.name}.`);
 }
@@ -213,6 +222,8 @@ function busted() {
   G.paused = true; sfx.busted();
   const p = G.player;
   if (p.inVehicle) p.exit();
+  if (G.indoor) exitRoom();
+  clearChase();
   if (G.mission) endMission(false, 'Busted!');
   const s = nearestSafe();
   p.teleport(s.x, s.z);
@@ -289,7 +300,9 @@ function step(dt) {
   if (takePressed('reset')) unstick();
   const near = p.inVehicle || isRiding() || p.mode === 'ride' ? null : nearestFreeVehicle();
   if (takePressed('enter')) {
-    if (!p.inVehicle && attractionUse()) { /* elevator or ride */ }
+    if (!p.inVehicle && interiorUse()) { /* door or elevator inside */ }
+    else if (jobUse()) { /* job shift */ }
+    else if (!p.inVehicle && attractionUse()) { /* elevator or ride */ }
     else if (p.inVehicle) p.exit();
     else if (near) { p.enter(near); if (near.type === 'heli' && !G.save.heliTip) { G.save.heliTip = true; ui.big('🚁 Sky Hopper', G.isTouch ? 'Hold Up to fly. Stick tilts and turns.' : 'Hold Space to go up. C goes down. W S tilt, A D turn.'); } }
   }
@@ -304,6 +317,8 @@ function step(dt) {
   p.update(dt, inp, cam.yaw);
   updateDealer(dt);
   updateAttractions(dt);
+  updateInteriors(dt);
+  updateJobs(dt);
   // parked vehicles that are still rolling, and helicopters spinning down
   for (const v of G.vehicles) {
     if (v.driver) continue;
@@ -319,13 +334,13 @@ function step(dt) {
     }
     lastIx = ix;
   } else lastIx = null;
-  updateNPCs(dt, events);
+  if (!G.indoor) { updateNPCs(dt, events); updateChase(dt); } else if (G.policeHeli) { G.policeHeli.sees = false; G.heliSees = false; }
   updateMissions(dt);
   if (G.bustMeter >= 1) { busted(); return; }
   updateCamera(dt);
   updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera);
   // prompts
-  const ap = attractionPrompt();
+  const ap = interiorPrompt() || jobPrompt() || attractionPrompt();
   if (ap) ui.prompt(ap);
   else if (near) ui.prompt(G.isTouch ? `Tap Hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}` : `Press E to hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}`);
   else ui.prompt(null);
@@ -376,6 +391,7 @@ function updateCamera(dt) {
   const aiming = blaster.aim && !v;
   if (G.rideCam) { dist = 9; h = 1.2; }
   if (aiming) { dist = 4.2; h = 1.7; }
+  if (G.indoor && !v) { dist = Math.min(dist, 4.6); h = 1.6; }
   dist *= cam.zoom;
   tv.copy(p.pos); tv.y += h;
   if (aiming) { tv.x -= Math.cos(cam.yaw) * 1.15; tv.z += Math.sin(cam.yaw) * 1.15; }
@@ -392,6 +408,7 @@ function updateCamera(dt) {
   cp.lerpVectors(tv, cp, ok);
   const gy = Math.max(ground(cp.x, cp.z, cp.y), waveH(cp.x, cp.z) + 0.3);
   if (cp.y < gy + 0.6) cp.y = gy + 0.6;
+  if (G.indoorBounds) { const b = G.indoorBounds; cp.x = clamp(cp.x, b.x0, b.x1); cp.z = clamp(cp.z, b.z0, b.z1); cp.y = Math.min(cp.y, b.y1); }
   camera.position.lerp(cp, 1 - Math.exp(-(v ? 14 : 18) * dt));
   if (camera.position.distanceTo(cp) > 30) camera.position.copy(cp);
   if (G.shake > 0) { camera.position.x += (Math.random() - 0.5) * G.shake * 0.6; camera.position.y += (Math.random() - 0.5) * G.shake * 0.6; G.shake = Math.max(0, G.shake - dt * 2.5); }
@@ -405,6 +422,9 @@ window.IR = { openDealer, setEquipped, blaster, G, cam, events, unstick, busted,
 import { markers as _markers, endMission as _endMission } from './missions.js';
 import { ramps as _ramps, starSpots as _starSpots } from './world.js';
 window.__poi = POI;
+import { groundLevel as _gl, movedSpots as _moved } from './missions.js';
+window.__gl = _gl; window.__th = terrainH; window.__gr = (x, z) => ground(x, z, 1e9); window.__moved = _moved;
+window.__v6 = { rooms: _rooms, doors: _doors, jobMarkers: _jobMarkers, enterRoom, exitRoom, endShift, spawnPoliceBoat, playerCovered, clearChase };
 G.camYawTo = y => { cam.yaw = y; };
 window.__paint = { decalCount, modelDecalCount, range: _range, targets: _targets };
 window.__mods = { markers: _markers, endMission: _endMission, ramps: _ramps, starSpots: _starSpots };

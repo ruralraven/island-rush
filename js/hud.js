@@ -91,12 +91,19 @@ function drawMinimap(camYaw) {
     g.fillStyle = c.mode === 'chase' ? (ph ? '#ff1744' : '#2979ff') : '#2979ff';
     g.beginPath(); g.arc(x, y, c.mode === 'chase' ? 6 : 4.5, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
   }
+  // v6 police boats and helicopter
+  for (const c of [...(G.policeBoats || []), ...(G.policeHeli ? [G.policeHeli] : [])]) {
+    const [x, y] = toMini(c.pos.x, c.pos.z); if (Math.hypot(x - R, y - R) > R - 4) continue;
+    g.fillStyle = ph ? '#ff1744' : '#2979ff'; g.strokeStyle = '#fff'; g.lineWidth = 1.5;
+    if (c.heli) { g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y + 6); g.lineTo(x - 7, y + 6); g.closePath(); g.fill(); g.stroke(); if (c.cone && c.cone.visible) { const [sx, sy] = toMini(c.spot.x, c.spot.z); g.fillStyle = 'rgba(255,240,150,0.45)'; g.beginPath(); g.arc(sx, sy, 6, 0, Math.PI * 2); g.fill(); } }
+    else { g.fillRect(x - 5, y - 5, 10, 10); g.strokeRect(x - 5, y - 5, 10, 10); }
+  }
   // checkpoint or pin
-  const tgt = activeCheckpoint() || G.pin;
+  const tgt = activeCheckpoint() || G.jobTarget || G.pin;
   if (tgt) {
     let [x, y] = toMini(tgt.x, tgt.z); const d = Math.hypot(x - R, y - R);
     if (d > R - 12) { x = R + (x - R) / d * (R - 12); y = R + (y - R) / d * (R - 12); }
-    g.fillStyle = activeCheckpoint() ? '#ffeb3b' : '#ff4081'; g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = activeCheckpoint() || G.jobTarget ? '#ffeb3b' : '#ff4081'; g.beginPath(); g.arc(x, y, 7, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke();
   }
   g.restore();
   // player arrow
@@ -120,7 +127,8 @@ export function drawBigMap() {
   g.font = '22px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
   for (const ic of icons) { const [x, y] = worldToMap(ic.x, ic.z); g.fillText(ic.icon, x, y); }
   for (const cp of G.police) { const [x, y] = worldToMap(cp.pos.x, cp.pos.z); g.fillStyle = '#2979ff'; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); }
-  const tgt = activeCheckpoint() || G.pin;
+  for (const c of [...(G.policeBoats || []), ...(G.policeHeli ? [G.policeHeli] : [])]) { const [x, y] = worldToMap(c.pos.x, c.pos.z); g.fillText(c.heli ? '🚁' : '🚤', x, y); }
+  const tgt = activeCheckpoint() || G.jobTarget || G.pin;
   if (tgt) { const [x, y] = worldToMap(tgt.x, tgt.z); g.fillText(activeCheckpoint() ? '⭐' : '📍', x, y - 8); }
   const p = G.player; const [px, py] = worldToMap(p.pos.x, p.pos.z);
   const heading = p.inVehicle ? p.vehicle.yaw : p.yaw;

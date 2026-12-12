@@ -1,12 +1,28 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G, saveGame } from './state.js';
-import { POI, starSpots, coinSpots, roads, ramps, TX, TZ, TOWN_Y, ground, terrainH, coastR, paths, pathAt, icons, SMALL, AIRPORT, PEAK, BRIDGE } from './world.js';
+import { POI, starSpots, coinSpots, roads, ramps, TX, TZ, TOWN_Y, ground, terrainH, queryColliders, coastR, paths, pathAt, icons, SMALL, AIRPORT, PEAK, BRIDGE } from './world.js';
 import { emojiSprite, clamp, rand, pick } from './util.js';
 import { bigStarGeo, makePerson } from './models.js';
 import { sfx } from './audio.js';
 import { commitOffense } from './npcs.js';
 
 export const markers = []; // mission start points
+export const movedSpots = [];
+// v6: every crime/job spot sits on the walkable ground (never a roof, canopy or upper floor)
+export function groundLevel(x, z) { return ground(x, z, Math.max(terrainH(x, z), 0) + 2.2); }
+function blockedAt(x, z) {
+  if (ground(x, z, 1e9) > groundLevel(x, z) + 1.2) return true; // something overhead or we are inside a building
+  for (const c of queryColliders(x, z, 1.5)) if (c.type === 'box' && c.top > groundLevel(x, z) + 1 && x > c.x0 - 1.5 && x < c.x1 + 1.5 && z > c.z0 - 1.5 && z < c.z1 + 1.5) return true;
+  return false;
+}
+export function groundSpot(x, z) {
+  if (!blockedAt(x, z)) return { x, z, moved: false };
+  for (let r = 3; r < 40; r += 1.5) for (let k = 0; k < 16; k++) {
+    const a = k / 16 * Math.PI * 2, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+    if (terrainH(nx, nz) > 0.3 && !blockedAt(nx, nz)) return { x: nx, z: nz, moved: true };
+  }
+  return { x, z, moved: false };
+}
 let starObjs = [], coinMesh = null, coinData = [], cpGroup = null, beamMat, ringMat, ringMatNext;
 const ui = () => G.ui;
 
@@ -37,7 +53,7 @@ export function initMissions(scene) {
   POI.raceStart = { x: TX[0], z: TZ[1] + 20 };
   const defs = [
     { id: 'pizza', title: 'Pizza Delivery', icon: '🍕', at: POI.pizza, need: 'road', color: 0xff7043 },
-    { id: 'taxi', title: 'Taxi Fares', icon: '🚕', at: POI.taxi, need: 'car', color: 0xffd600 },
+    { id: 'taxi', title: 'Taxi Driver', job: true, icon: '🚕', at: POI.taxi, need: 'car', color: 0xffd600 },
     { id: 'race', title: 'Town Race', icon: '🏁', at: POI.raceStart, need: 'road', color: 0x66bb6a },
     { id: 'mountain', title: 'Mountain Climb', icon: '🏔️', at: POI.mtnStart, need: 'road', color: 0x8d6e63 },
     { id: 'rings', title: 'Sky Rings', icon: '🚁', at: POI.helipad2, need: 'heli', color: 0x29b6f6 },
@@ -47,7 +63,9 @@ export function initMissions(scene) {
     { id: 'rob-gas', title: 'Gas & Go', icon: '💰', at: POI.gas, need: 'any', color: 0x2e7d32, rob: 250, stars: 1 },
   ];
   for (const d of defs) {
-    const y = d.water ? 0 : ground(d.at.x, d.at.z, 60);
+    const air = d.need === 'heli';
+    if (!d.water && !air) { const fixed = groundSpot(d.at.x, d.at.z); if (fixed.moved) { movedSpots.push({ id: d.id, from: { x: d.at.x, z: d.at.z }, to: fixed }); d.at = { ...d.at, x: fixed.x, z: fixed.z }; } }
+    const y = d.water ? 0 : air ? ground(d.at.x, d.at.z, 60) : groundLevel(d.at.x, d.at.z);
     const g = new THREE.Group(); g.position.set(d.at.x, y, d.at.z);
     const ring = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 2.2, 28, 1, true), new THREE.MeshBasicMaterial({ color: d.color, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
     ring.position.y = 1.1;
@@ -241,7 +259,7 @@ export function updateMissions(dt) {
           showCheckpoints();
         } else {
           m.fares++; const pay = 80 + Math.round(m.dist * 0.6); addMoney(pay);
-          if (m.fares >= 3) { ui().big('🚕 Three fares done!', `+$${pay}`); G.save.done.taxi = (G.save.done.taxi || 0) + 1; endMission(true); return; }
+          if (m.fares >= 3) { addMoney(100); ui().big('🚕 Shift done! Three fares.', `+$${pay} and a $100 shift bonus`); G.save.done.taxi = (G.save.done.taxi || 0) + 1; endMission(true); return; }
           ui().big('🚕 Fare paid!', `+$${pay}`);
           const b = pickupSpot(p.x, p.z);
           m.stage = 'pickup'; m.cps = [{ ...b, r: 5, icon: '🙋' }]; m.i = 0; m.time = 40; m.total = 40; m.goal = 'Pick up the next person.';

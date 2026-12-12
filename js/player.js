@@ -54,7 +54,7 @@ export class Player {
     if (this.mode === 'drive') {
       const v = this.vehicle;
       this.pos.copy(v.pos);
-      if (v.type === 'bike') { this.model.position.set(0, 0, 0); this.model.visible = true; this.attachTo(v, 0.0, 0.55, -0.15); animatePerson(this.model, 0, 0, 'sit'); }
+      if (v.type === 'bike') { this.model.position.set(0, 0, 0); this.model.visible = true; const st = v.spec.seat || [0.55, -0.15]; this.attachTo(v, 0.0, st[0], st[1]); animatePerson(this.model, 0, 0, 'sit'); }
       else if (v.type === 'boat') { this.attachTo(v, 0, 0.25, -0.4); animatePerson(this.model, 0, 0, 'sit'); }
       return;
     }

@@ -26,7 +26,7 @@ function marker(x, y, z, color, emoji, scene) {
 
 export function initAttractions(scene) {
   for (const s of skyscrapers) {
-    marker(s.door.x, s.door.y, s.door.z, 0x80deea, '⬆️', scene);
+    marker(s.door.x, s.door.y, s.door.z, 0x80deea, '🚪', scene);
     marker(s.roof.x, s.roof.y, s.roof.z - 1.4, 0x80deea, '⬇️', scene);
   }
   buildFair(scene);
@@ -157,7 +157,7 @@ export function updateAttractions(dt) {
   near = null;
   if (p.mode === 'foot' && !elev.on) {
     for (const s of skyscrapers) {
-      if (Math.hypot(p.pos.x - s.door.x, p.pos.z - s.door.z) < 3.2 && Math.abs(p.pos.y - s.door.y) < 3) { near = { type: 'up', s }; break; }
+      // v6: the street door now leads into the lobby (see interiors.js); the elevator is inside
       if (Math.hypot(p.pos.x - s.roof.x, p.pos.z - (s.roof.z - 1.4)) < 3.4 && Math.abs(p.pos.y - s.top) < 3) { near = { type: 'down', s }; break; }
     }
     if (!near && Math.hypot(p.pos.x - W.x, p.pos.z - (W.z + 8)) < 4.2) near = { type: 'ferris' };

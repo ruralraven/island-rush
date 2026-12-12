@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G } from './state.js';
 import { VEH, makeVehicleModel, setBrake } from './models.js';
-import { ground, terrainH, collide, nearProps, knockProp, waveH, onRamp } from './world.js';
+import { ground, terrainH, collide, nearProps, knockProp, waveH, onRamp, isRoad, inTown } from './world.js';
 import { clamp, lerp, angDiff } from './util.js';
 
 const hit = {};
@@ -47,7 +47,12 @@ export class Vehicle {
     const nl = s.nitroLen || 1;
     if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3 / nl); else if (this.driver === 'player') this.nitro = Math.min(1, this.nitro + dt * 0.07 * nl);
     this.boosting = boosting;
-    const max = s.max * (boosting ? (s.boostMul || 1.35) : 1) * (c.maxScale || 1), acc = s.accel * (boosting ? 1.7 : 1);
+    let offF = 1;
+    if (s.offroad !== undefined && this.onGround && this.driver === 'player' && !isRoad(this.pos.x, this.pos.z, 3) && !inTown(this.pos.x, this.pos.z) && this.pos.y - terrainH(this.pos.x, this.pos.z) < 0.4) offF = s.offroad;
+    this.offF = offF;
+    const max = s.max * (boosting ? (s.boostMul || 1.35) : 1) * (c.maxScale || 1) * offF, acc = s.accel * (boosting ? 1.7 : 1) * (0.5 + 0.5 * offF);
+    this.hopCd = Math.max(0, (this.hopCd || 0) - dt);
+    if (s.hop && c.handbrake && this.onGround && this.fwdSpeed > 3 && !this.hopCd) { this.vy = 7.5; this.pos.y += 0.1; this.onGround = false; this.airT = 0; this.hopCd = 0.9; this.hopped = true; }
     if (this.onGround) {
       const steerScale = clamp(vf / 6, -1, 1) * (1 - 0.35 * clamp(Math.abs(vf) / s.max, 0, 1)) * (c.handbrake ? 1.5 : 1);
       this.yaw -= c.steer * s.turn * steerScale * dt;
@@ -122,7 +127,7 @@ export class Vehicle {
       this.pitch = lerp(this.pitch, clamp(Math.atan2(this.vy, Math.max(4, this.speed)) * 0.6, -0.5, 0.5), 1 - Math.exp(-3 * dt));
     }
     if (this.type === 'bike') {
-      const lean = -c.steer * clamp(this.speed / 15, 0, 1) * 0.45;
+      const lean = -c.steer * clamp(this.speed / 15, 0, 1) * (this.spec.lean || 0.45);
       this.roll = lerp(this.roll, lean, 1 - Math.exp(-6 * dt));
     }
     this.steerVis = lerp(this.steerVis, c.steer, 1 - Math.exp(-10 * dt));

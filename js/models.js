@@ -16,7 +16,7 @@ export const VEH = {
   van:    { name: 'Van', type: 'car', color: '#ffffff', max: 28, accel: 10, turn: 1.6, grip: 7 },
 };
 // Cars you buy at the dealer. stats are 1 to 10 for the little bars.
-export const SHOP = ['kart', 'flash', 'monster', 'limo', 'cruiser', 'nova', 'hover'];
+export const SHOP = ['kart', 'flash', 'monster', 'limo', 'cruiser', 'nova', 'hover', 'scooter', 'dirtbike', 'cruiserbike', 'sportbike'];
 Object.assign(VEH, {
   kart:    { name: 'Go-Kart', type: 'car', color: '#ff5722', max: 29, accel: 24, turn: 3.0, grip: 10, emoji: '🏁', desc: 'Tiny and zippy. Turns on a dime.', price: 600, stats: [4, 10, 5], nitroLen: 1.2, h: 1.2 },
   flash:   { name: 'Flash Sport', type: 'car', color: '#00b0ff', max: 45, accel: 22, turn: 2.2, grip: 6.5, emoji: '🚘', desc: 'A speedy sports car.', price: 1200, stats: [7, 7, 6], h: 1.6 },
@@ -26,6 +26,15 @@ Object.assign(VEH, {
   nova:    { name: 'Nova X1', type: 'car', color: '#d500f9', max: 58, accel: 28, turn: 2.2, grip: 6.5, emoji: '⚡', desc: 'A supercar. Really, really fast.', price: 6000, stats: [10, 8, 8], nitroLen: 1.5, boostMul: 1.45, h: 1.5 },
   hover:   { name: 'Future Hover', type: 'car', color: '#7e57c2', max: 54, accel: 30, turn: 2.6, grip: 5, emoji: '🛸', desc: 'A car from the future. Glows and drifts.', price: 9000, stats: [9, 9, 10], nitroLen: 2.2, boostMul: 1.6, h: 1.6 },
 });
+// v6 motorcycles: style picks the model, offroad scales top speed off the road, lean is how far you tip in turns
+Object.assign(VEH, {
+  scooter:     { name: 'Zip Scooter', type: 'bike', style: 'scooter', color: '#4fc3f7', max: 24, accel: 13, turn: 2.4, grip: 9, emoji: '🛵', desc: 'Slow, cheap and cute. Easy to ride.', price: 300, stats: [3, 8, 3], offroad: 0.6, lean: 0.3, seat: [0.62, -0.2], h: 1.4 },
+  dirtbike:    { name: 'Trail Dirt Bike', type: 'bike', style: 'dirt', color: '#76ff03', max: 37, accel: 23, turn: 2.6, grip: 8, emoji: '🏍️', desc: 'Great on sand and dirt. Press Jump to hop!', price: 1400, stats: [6, 7, 6], offroad: 1.0, hop: true, lean: 0.45, seat: [0.75, -0.15], h: 1.6 },
+  cruiserbike: { name: 'Road King Cruiser', type: 'bike', style: 'cruiser', color: '#37474f', max: 41, accel: 15, turn: 1.7, grip: 10, emoji: '🏍️', desc: 'Heavy, low and steady. Hard to tip.', price: 2400, stats: [6, 4, 9], offroad: 0.65, lean: 0.25, seat: [0.5, -0.35], h: 1.4 },
+  sportbike:   { name: 'Bolt Sport Bike', type: 'bike', style: 'sport', color: '#d50000', max: 55, accel: 31, turn: 3.1, grip: 5.5, emoji: '🏍️', desc: 'Super fast and twitchy. For pros!', price: 4500, stats: [9, 9, 4], offroad: 0.5, lean: 0.62, seat: [0.72, -0.25], h: 1.5 },
+  policeboat:  { name: 'Police Boat', type: 'boat', color: '#ffffff', max: 31, accel: 15, turn: 1.6, grip: 2, emoji: '🚤', desc: '' },
+});
+VEH.bike.offroad = 0.85; VEH.bike.hop = true;
 export const GARAGE = ['sunny', 'taxi', 'rocket', 'pickup', 'buggy', 'bike', 'boat', 'heli'];
 
 const wheelGeo = (() => {
@@ -133,28 +142,56 @@ export function makeCar(kind, color, opts = {}) {
   return g;
 }
 
-export function makeBike(color) {
+export function makeBike(color, style = 'dirt') {
   const m = getMats();
-  const g = new THREE.Group(), b = new Builder();
-  b.box(0.3, 0.35, 1.2, 0, 0.85, 0, color);
-  b.box(0.36, 0.2, 0.7, 0, 1.08, -0.2, '#212121');
-  b.box(0.25, 0.4, 0.5, 0, 0.6, 0.05, '#616161');
-  b.box(0.08, 0.7, 0.08, 0, 0.9, 0.75, '#9e9e9e', -0.35, 0, 0);
-  b.box(0.8, 0.06, 0.06, 0, 1.25, 0.85, '#212121');
-  b.box(0.35, 0.12, 0.6, 0, 0.95, 0.85, color, 0.3, 0, 0);
-  b.box(0.08, 0.08, 0.9, 0, 0.6, -0.6, '#9e9e9e', 0.25, 0, 0);
-  const lights = new Builder(); lights.box(0.2, 0.15, 0.05, 0, 1.05, 1.0, '#fffde7'); lights.box(0.16, 0.1, 0.05, 0, 1.0, -0.62, '#ff1744');
-  g.add(new THREE.Mesh(b.build(), m.vc), new THREE.Mesh(lights.build(), m.vcGlow));
+  const g = new THREE.Group(), b = new Builder(), lights = new Builder();
+  let wr = 0.42, wz = [0.95, -0.85], ww = 0.5;
+  if (style === 'scooter') {
+    wr = 0.3; wz = [0.78, -0.7]; ww = 0.6;
+    b.box(0.5, 0.18, 1.1, 0, 0.42, -0.05, '#eeeeee'); // floorboard
+    b.box(0.55, 0.45, 0.75, 0, 0.62, -0.45, color); b.box(0.46, 0.12, 0.6, 0, 0.9, -0.4, '#5d4037');
+    b.box(0.5, 0.95, 0.22, 0, 0.85, 0.62, color, -0.2, 0, 0); b.box(0.7, 0.06, 0.06, 0, 1.35, 0.72, '#cfd8dc');
+    b.box(0.3, 0.14, 0.3, 0, 0.45, 0.8, color); b.box(0.3, 0.2, 0.3, 0, 1.1, -0.85, '#bdbdbd'); // top box
+    for (const sx of [-1, 1]) b.sphere(0.07, sx * 0.38, 1.4, 0.7, '#cfd8dc');
+    lights.box(0.22, 0.16, 0.05, 0, 1.15, 0.76, '#fffde7'); lights.box(0.2, 0.08, 0.05, 0, 0.75, -0.84, '#ff1744');
+  } else if (style === 'cruiser') {
+    wr = 0.46; wz = [1.25, -0.95]; ww = 0.65;
+    b.box(0.34, 0.22, 1.6, 0, 0.6, 0.05, '#212121'); b.box(0.42, 0.34, 0.75, 0, 0.92, 0.35, color); // tank
+    b.box(0.5, 0.12, 0.6, 0, 0.78, -0.35, '#4e342e'); b.box(0.38, 0.3, 0.12, 0, 0.98, -0.66, '#4e342e');
+    b.box(0.5, 0.36, 0.5, 0, 0.5, 0.1, '#9e9e9e'); for (const sx of [-1, 1]) { b.cyl(0.06, 0.06, 1.2, sx * 0.22, 0.38, -0.5, '#e0e0e0', Math.PI / 2, 0, 0); b.box(0.2, 0.32, 0.55, sx * 0.4, 0.66, -0.75, color); }
+    b.box(0.08, 0.9, 0.08, 0, 0.8, 1.05, '#e0e0e0', -0.55, 0, 0); b.box(1.1, 0.06, 0.06, 0, 1.38, 0.85, '#e0e0e0'); b.box(0.22, 0.4, 0.05, 0, 1.45, 0.95, '#b3e5fc', -0.2, 0, 0);
+    b.box(0.5, 0.08, 0.5, 0, 0.95, 1.2, color, 0.3, 0, 0); b.box(0.5, 0.08, 0.5, 0, 0.95, -1.05, color, -0.3, 0, 0);
+    lights.sphere(0.13, 0, 1.15, 1.08, '#fffde7'); lights.box(0.18, 0.1, 0.05, 0, 0.98, -1.3, '#ff1744');
+  } else if (style === 'sport') {
+    wr = 0.4; wz = [0.95, -0.85]; ww = 0.6;
+    b.box(0.42, 0.55, 1.25, 0, 0.85, 0.15, color); b.box(0.44, 0.3, 0.55, 0, 1.12, 0.35, color, -0.25, 0, 0); // fairing
+    b.box(0.3, 0.12, 0.6, 0, 1.12, -0.35, '#212121'); b.box(0.32, 0.26, 0.55, 0, 1.12, -0.72, color, 0.35, 0, 0);
+    b.box(0.3, 0.3, 0.12, 0, 1.32, 0.68, '#80deea', -0.6, 0, 0); b.box(0.34, 0.3, 0.4, 0, 0.55, 0.0, '#424242');
+    b.box(0.08, 0.08, 0.9, 0.18, 0.55, -0.55, '#9e9e9e', 0.15, 0, 0); b.box(0.6, 0.05, 0.05, 0, 1.14, 0.62, '#212121');
+    b.box(0.06, 0.4, 0.06, 0, 0.72, 0.85, '#9e9e9e', -0.3, 0, 0); b.box(0.45, 0.04, 0.9, 0, 0.88, 0.2, '#ffffff');
+    lights.box(0.26, 0.1, 0.05, 0, 1.0, 0.8, '#fffde7'); lights.box(0.18, 0.06, 0.05, 0, 1.18, -0.98, '#ff1744');
+  } else {
+    b.box(0.3, 0.35, 1.2, 0, 0.85, 0, color);
+    b.box(0.36, 0.2, 0.7, 0, 1.08, -0.2, '#212121');
+    b.box(0.25, 0.4, 0.5, 0, 0.6, 0.05, '#616161');
+    b.box(0.08, 0.7, 0.08, 0, 0.9, 0.75, '#9e9e9e', -0.35, 0, 0);
+    b.box(0.8, 0.06, 0.06, 0, 1.25, 0.85, '#212121');
+    b.box(0.35, 0.12, 0.6, 0, 0.95, 0.85, color, 0.3, 0, 0);
+    b.box(0.08, 0.08, 0.9, 0, 0.6, -0.6, '#9e9e9e', 0.25, 0, 0);
+    b.box(0.32, 0.08, 0.5, 0, 1.0, -0.75, color, -0.25, 0, 0); b.box(0.22, 0.2, 0.05, 0, 0.98, 0.98, '#ffffff');
+    lights.box(0.2, 0.15, 0.05, 0, 1.05, 1.0, '#fffde7'); lights.box(0.16, 0.1, 0.05, 0, 1.0, -0.62, '#ff1744');
+  }
+  const lm = new THREE.Mesh(lights.build(), m.vcGlow);
+  g.add(new THREE.Mesh(b.build(), m.vc), lm); g.userData.lights = lm;
   const wheels = [];
-  for (const z of [0.95, -0.85]) {
-    const piv = new THREE.Group(); piv.position.set(0, 0.42, z);
-    const w = new THREE.Mesh(wheelGeo, m.vc); w.scale.set(0.5, 1.05, 1.05); piv.add(w); g.add(piv); wheels.push({ piv, w, front: z > 0 });
+  for (const z of wz) {
+    const piv = new THREE.Group(); piv.position.set(0, wr, z);
+    const w = new THREE.Mesh(wheelGeo, m.vc); w.scale.set(ww * wr / 0.42, wr / 0.4, wr / 0.4); piv.add(w); g.add(piv); wheels.push({ piv, w, front: z > 0 });
   }
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  g.userData.wheels = wheels; g.userData.wr = 0.42; g.userData.half = { w: 0.4, l: 1.2 };
+  g.userData.wheels = wheels; g.userData.wr = wr; g.userData.half = { w: 0.4, l: Math.max(1.2, wz[0] + wr) };
   return g;
 }
-
 export function makeBoat(color) {
   const m = getMats();
   const g = new THREE.Group(), b = new Builder();
@@ -197,7 +234,7 @@ export function makeHeli(color) {
 
 export function makeVehicleModel(kind, color) {
   const t = VEH[kind].type;
-  if (t === 'bike') return makeBike(color);
+  if (t === 'bike') return makeBike(color, VEH[kind].style);
   if (t === 'boat') return makeBoat(color);
   if (t === 'heli') return makeHeli(color);
   return makeCar(kind, color);

@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { G, saveGame } from './state.js';
 import { POI, dealerSpots, ground } from './world.js';
-import { VEH, SHOP, makeCar } from './models.js';
+import { VEH, SHOP, makeCar, makeVehicleModel } from './models.js';
 import { emojiSprite, canvasTex } from './util.js';
 import { sfx } from './audio.js';
 
@@ -65,7 +65,7 @@ function buildPreview() {
 }
 function showModel(kind) {
   while (pivot.children.length) pivot.remove(pivot.children[0]);
-  if (!models[kind]) models[kind] = makeCar(kind, VEH[kind].color);
+  if (!models[kind]) models[kind] = VEH[kind].type === 'bike' ? makeVehicleModel(kind, VEH[kind].color) : makeCar(kind, VEH[kind].color);
   const m = models[kind]; pivot.add(m);
   const hw = m.userData.half; const size = Math.max(hw.l * 2, hw.w * 3, (VEH[kind].h || 1.8) * 1.6);
   const dist = size * 1.55 + 3;
