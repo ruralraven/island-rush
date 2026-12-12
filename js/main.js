@@ -19,7 +19,7 @@ import { clamp, lerp, angDiff } from './util.js';
 import { initInteriors, updateInteriors, interiorPrompt, interiorUse, exitRoom, enterRoom, rooms as _rooms, doors as _doors } from './interiors.js';
 import { initJobs, updateJobs, jobPrompt, jobUse, endShift, jobMarkers as _jobMarkers } from './jobs.js';
 import { initChase, updateChase, clearChase, spawnPoliceBoat, playerCovered } from './chase.js';
-import { roads as _roadsAll, TX as _TX, TZ as _TZ } from './world.js';
+import { roads as _roadsAll, TX as _TX, TZ as _TZ, icons } from './world.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -80,7 +80,8 @@ const steps = [
   ['Parking the cars…', () => {
     // v6 motorcycles to find: a dirt bike at the mountain trail, a scooter in town
     { const mtn = _roadsAll.find(r => r.name === 'Mountain Road'); if (mtn) { const a = mtn.pts[2], b = mtn.pts[3]; const yaw = Math.atan2(b.x - a.x, b.z - a.z); parked.push({ kind: 'dirtbike', x: a.x + Math.cos(yaw) * 9, z: a.z - Math.sin(yaw) * 9, yaw }); POI.dirtbike = { x: a.x + Math.cos(yaw) * 9, z: a.z - Math.sin(yaw) * 9 }; } }
-    parked.push({ kind: 'scooter', x: POI.plaza.x + 9, z: POI.plaza.z - 4, yaw: Math.PI / 2 }); POI.scooter = { x: POI.plaza.x + 9, z: POI.plaza.z - 4 }; for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
+    parked.push({ kind: 'scooter', x: POI.plaza.x + 9, z: POI.plaza.z - 4, yaw: Math.PI / 2 }); POI.scooter = { x: POI.plaza.x + 9, z: POI.plaza.z - 4 };
+    icons.push({ x: POI.scooter.x, z: POI.scooter.z, icon: '🛵', label: 'Free scooter' }); if (POI.dirtbike) icons.push({ x: POI.dirtbike.x, z: POI.dirtbike.z, icon: '🏍️', label: 'Free dirt bike' }); for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
   ['Opening the doors…', () => { initInteriors(scene); initJobs(scene); initChase(scene, events); }],

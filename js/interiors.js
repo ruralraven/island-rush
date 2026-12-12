@@ -68,7 +68,7 @@ export function initInteriors(sc) {
     if (doors.some(o => Math.hypot(o.x - dx, o.z - dz) < 12)) continue;
     const r = roomDef('shop' + i, 'shop', names[i], 16, 12, k++, { variant: i });
     addDoor(r, (l.x0 + l.x1) / 2, f.z, f.dir);
-    if (i === 0) r.spots.push({ type: 'job', job: 'clerk', x: r.cx - 3, z: r.cz - 2.4 });
+    if (i === 0) { r.spots.push({ type: 'job', job: 'clerk', x: r.cx - 2, z: r.cz - 4.6 }); r.clerk = true; }
     i++;
   }
   // door visuals and map icons
@@ -148,7 +148,7 @@ function buildRoom(r) {
       b.box(2.4, 2.2, 0.8, x1 - 1.4, y + 1.1, z0 + 0.6, '#eceff1'); gl.box(2.1, 1.8, 0.05, x1 - 1.4, y + 1.2, z0 + 1.02, v === 1 ? '#ffe0b2' : '#b3e5fc'); col(x1 - 2.7, x1, z0, z0 + 1, 2.2);
       if (v === 2) { b.sphere(0.5, x0 + 1.5, y + 2.6, cz + 2.5, '#ff7043'); b.box(0.6, 0.6, 0.6, x0 + 2.4, y + 2.4, cz + 2.5, '#42a5f5'); }
     }
-    r.staff = [{ x: cx - 3, z: cz - 4.4, yaw: 0 }];
+    r.staff = r.clerk ? [] : [{ x: cx - 3, z: cz - 4.4, yaw: 0 }];
   }
   if (r.kind === 'lobby') r.staff = [{ x: cx, z: cz - 2.1, yaw: 0 }];
   if (r.kind === 'office') r.staff = [{ x: cx - 8, z: cz + 1.9, yaw: Math.PI, sit: true }, { x: cx - 4, z: cz + 5.9, yaw: Math.PI, sit: true }];

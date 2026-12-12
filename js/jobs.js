@@ -83,7 +83,7 @@ export function initJobs(sc) {
   hudEl = document.createElement('div'); hudEl.id = 'jobhud';
   hudEl.style.cssText = 'position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:rgba(20,30,50,.82);color:#fff;padding:6px 14px;border-radius:14px;font:600 15px system-ui,sans-serif;text-align:center;pointer-events:none;display:none;z-index:6;max-width:80vw';
   panel = document.createElement('div'); panel.id = 'jobpanel';
-  panel.style.cssText = 'position:absolute;left:50%;top:30%;transform:translateX(-50%);display:none;gap:8px;z-index:7;flex-wrap:wrap;justify-content:center;max-width:90vw';
+  panel.style.cssText = 'position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 100px);transform:translateX(-50%);display:none;gap:8px;z-index:7;flex-wrap:wrap;justify-content:center;max-width:90vw';
   document.getElementById('hud').appendChild(hudEl); document.getElementById('hud').appendChild(panel);
   window.addEventListener('keydown', e => { if (!G.job || !G.job.order) return; const n = +e.key; if (n >= 1 && n <= 4) answer(n - 1); });
 }
@@ -152,7 +152,7 @@ function newOrder() {
   const mk = j.mk, r = rooms[mk.room];
   if (customer) { customer.parent && customer.parent.remove(customer); customer = null; }
   const want = items[j.order.want][0];
-  if (j.id === 'clerk') { customer = makePerson(); customer.position.set(mk.x, mk.y, mk.z + 2.4); customer.rotation.y = Math.PI; bubble = emojiSprite(want, 1.2, '#ffffffdd'); bubble.position.y = 2.6; customer.add(bubble); }
+  if (j.id === 'clerk') { customer = makePerson(); customer.position.set(mk.x, mk.y, mk.z + 2.6); customer.rotation.y = Math.PI; bubble = emojiSprite(want, 1.2, '#ffffffdd'); bubble.position.y = 2.6; customer.add(bubble); }
   else { customer = new THREE.Group(); customer.position.set(mk.x, mk.y + 1.2, mk.z); bubble = emojiSprite('📄' + want, 1.4, '#ffffffdd'); customer.add(bubble); }
   r.group.add(customer);
 }

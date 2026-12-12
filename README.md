@@ -40,6 +40,11 @@ Your progress saves in your browser. It is made with [Three.js](https://threejs.
 - Places: harbor containers, bollards, lamps, a fish shop and boats that bob on the waves; airport terminal, runway lights and markings, two jets and baggage carts; bridge lamps, cable lights and red beacons; lighthouse rocks, fence and path; Palm Isle beach huts with tiki torches; beach toys.
 - People wear more kinds of hats, hair, glasses, skirts and bags, and come in different heights. A moon shows at night.
 
+## What's new in v6.1
+- **Big detail pass:** drifting clouds and warm sunrise/sunset skies, water with sky reflections and sparkles, trees, bushes, grass and flowers sway in the wind, warmer night lights, rooftop water towers, solar panels, gardens, AC units, antennas and billboards, shop windows you can see into, glowing blade signs, planters, bike racks, news boxes and hedges.
+- The roof elevator now takes you down into the skyscraper lobby.
+- The map has a key for jobs, walk-in buildings, motorcycles and police boats/helicopters.
+
 ## What's new in v6
 - **Motorcycles:** Zip Scooter ($300), Trail Dirt Bike ($1,400, great off-road, Jump to hop), Road King Cruiser ($2,400, heavy and steady), Bolt Sport Bike ($4,500, fast and twitchy). Sold at the Car Dealer; a dirt bike waits at the mountain trail and a scooter by the plaza. The rider leans in turns.
 - **Police on water and in the air:** with a wanted level on the water, police boats chase, bump and box you in (stay still = busted). At 3+ stars a police helicopter follows with a spotlight that keeps your stars up. Hide under the bridge, a roof, or go inside to break its sight. Cartoon only, nobody shoots. Both show on the minimap.
