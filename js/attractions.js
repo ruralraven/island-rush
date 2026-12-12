@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { G } from './state.js';
 import { POI, skyscrapers, starSpots, ground, terrainH, addCollider, getMats, icons, queryColliders } from './world.js';
 import { Builder, emojiSprite, canvasTex, clamp } from './util.js';
+import { enterRoom, lobbyFor, lobbyElevatorSpot } from './interiors.js';
 import { makeCar, VEH } from './models.js';
 import { sfx } from './audio.js';
 
@@ -150,6 +151,7 @@ export function updateAttractions(dt) {
   if (elev.on) {
     elev.t += dt;
     const f = $('fade');
+    if (elev.t > 0.45 && elev.to && elev.to.room) { const id = elev.to.room; elev.to = null; enterRoom(id, lobbyElevatorSpot(id)); }
     if (elev.t > 0.45 && elev.to) { p.teleport(elev.to.x, elev.to.z, elev.to.y); p.yaw = elev.yaw; elev.to = null; if (G.camYawTo) G.camYawTo(elev.yaw); }
     if (elev.t > 1.0) { elev.on = false; f.classList.remove('on'); ui().big(elev.msg, elev.sub); }
   }
@@ -186,9 +188,10 @@ export function attractionUse() {
   const s = near.s;
   const up = near.type === 'up';
   elev.on = true; elev.t = 0; $('fade').classList.add('on'); sfx.check();
-  elev.to = up ? { x: s.roof.x, z: s.roof.z + 1, y: s.top } : { x: s.door.x, z: s.door.z + 2.5, y: s.door.y };
+  const lob = !up && lobbyFor(skyscrapers.indexOf(s));
+  elev.to = up ? { x: s.roof.x, z: s.roof.z + 1, y: s.top } : lob ? { room: lob } : { x: s.door.x, z: s.door.z + 2.5, y: s.door.y };
   elev.yaw = up ? Math.PI : 0;
-  elev.msg = up ? `🏙️ Top of ${s.name}!` : '🛗 Back on the street';
+  elev.msg = up ? `🏙️ Top of ${s.name}!` : lob ? `🛗 ${s.name} Lobby` : '🛗 Back on the street';
   elev.sub = up ? (G.isTouch ? 'Look around! Jump off to parachute, or tap Elevator to go down.' : 'Look around! Jump off to parachute down, or press E at the elevator.') : '';
   return true;
 }

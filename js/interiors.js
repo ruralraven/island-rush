@@ -245,5 +245,12 @@ export function interiorUse() {
   else if (sp.type === 'roof') { fadeTo(() => goRoof(sp.sky)); trans.msg = [`🏙️ Top of ${skyscrapers[sp.sky].name}!`, G.isTouch ? 'Jump off to parachute, or tap Elevator to go down.' : 'Jump off to parachute down, or press E at the elevator.']; }
   return true;
 }
+export function lobbyFor(i) {
+  const s = skyscrapers[i]; if (!s) return null;
+  if (rooms['lobby' + i]) return 'lobby' + i;
+  for (let k = 0; k < skyscrapers.length; k++) if (rooms['lobby' + k] && Math.hypot(skyscrapers[k].door.x - s.door.x, skyscrapers[k].door.z - s.door.z) < 8) return 'lobby' + k;
+  return null;
+}
+export function lobbyElevatorSpot(id) { const r = rooms[id], e = r.spots.find(s => s.type === 'roof'); return { x: e.x, z: e.z + 2, yaw: 0 }; }
 export function addToInterior(o) { root.add(o); }
 export function interiorBusy() { return !!trans; }
