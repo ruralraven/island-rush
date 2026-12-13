@@ -61,7 +61,7 @@ export function makeCar(kind, color, opts = {}) {
   const g = new THREE.Group();
   const b = new Builder(), lights = new Builder();
   let W = 2.0, L = 4.4, bodyH = 0.7, bodyY = 0.75, cabW = 1.7, cabL = 2.2, cabH = 0.62, cabZ = -0.2, wz = 1.4, wx = 0.95, wr = 1;
-  const glass = '#2b3a4a';
+  const glass = '#1d3347'; // tinted windows
   if (kind === 'rocket') { L = 4.6; bodyH = 0.5; bodyY = 0.6; cabH = 0.45; cabL = 1.8; cabZ = -0.4; }
   if (kind === 'pickup') { W = 2.3; L = 5.2; bodyH = 0.9; bodyY = 0.95; cabL = 1.8; cabZ = 0.6; cabH = 0.75; wz = 1.7; wx = 1.08; wr = 1.25; }
   if (kind === 'van') { L = 5; bodyH = 1.8; bodyY = 1.3; cabL = 0; wz = 1.6; }
@@ -116,6 +116,8 @@ export function makeCar(kind, color, opts = {}) {
   }
   for (const s of [-1, 1]) b.box(0.55, 0.28, 0.05, s * (W / 2 - 0.35), bodyY + 0.1, L / 2 + 0.14, '#9e9e9e');
   if (kind === 'hover') for (const [x, z] of [[1, 1.5], [-1, 1.5], [1, -1.5], [-1, -1.5]]) { lights.cyl(0.55, 0.45, 0.14, x, 0.62, z, '#00e5ff', 0, 0, 0, 14); lights.cyl(0.9, 0.9, 0.04, x, 0.1, z, '#18ffff', 0, 0, 0, 14); }
+  // v7.2: dark wheel arches above each wheel
+  if (kind !== 'kart' && kind !== 'hover' && kind !== 'monster') for (const [ax, az] of [[wx, wz], [-wx, wz], [wx, -wz], [-wx, -wz]]) b.box(0.06, 0.42 * wr, 0.95 * wr, Math.sign(ax) * (W / 2 + 0.012), 0.5 * wr + 0.1, az, '#15171a');
   const wheels = [];
   const wPos = [[wx, wz], [-wx, wz], [wx, -wz], [-wx, -wz]];
   if (opts.merged) {
@@ -242,9 +244,9 @@ export function makeVehicleModel(kind, color) {
 
 // People
 const SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#a5694f'];
-const SHIRT = ['#e53935', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#f06292', '#ffffff', '#5d4037', '#3949ab', '#c0ca33'];
-const PANTS = ['#263238', '#3e2723', '#1565c0', '#37474f', '#4e342e', '#6d4c41', '#283593', '#f5f5f5'];
-const HAIR = ['#212121', '#4e342e', '#fbc02d', '#d84315', '#8d6e63', '#e0e0e0'];
+const SHIRT = ['#e53935', '#ff7043', '#26a69a', '#ab47bc', '#9ccc65', '#1e88e5', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#f06292', '#ffffff', '#5d4037', '#3949ab', '#c0ca33'];
+const PANTS = ['#455a64', '#8d6e63', '#7986cb', '#263238', '#3e2723', '#1565c0', '#37474f', '#4e342e', '#6d4c41', '#283593', '#f5f5f5'];
+const HAIR = ['#ff6f91', '#7e57c2', '#26c6da', '#212121', '#4e342e', '#fbc02d', '#d84315', '#8d6e63', '#e0e0e0'];
 const pick = a => a[(Math.random() * a.length) | 0];
 const legGeo = new THREE.BoxGeometry(0.22, 0.9, 0.25).translate(0, -0.45, 0);
 const armGeo = new THREE.BoxGeometry(0.16, 0.64, 0.18).translate(0, -0.3, 0);
@@ -292,6 +294,13 @@ export function makePerson(o = {}) {
     if (Math.random() < 0.25) b.box(0.62, 0.32, 0.38, 0, 0.82, 0, pick(['#e91e63', '#7e57c2', '#26a69a', '#ffb74d']));
     if (Math.random() < 0.2) b.box(0.12, 0.4, 0.3, 0.38, 1.0, 0, pick(['#6d4c41', '#ad1457', '#37474f']));
     if (Math.random() < 0.25) b.box(0.58, 0.08, 0.34, 0, 1.55, 0.005, pick(['#ffffff', '#ffeb3b', '#212121']));
+    // v7.2: more looks: striped tees, hoodies, jackets, beanies, ponytails, scarves
+    const lk = Math.random();
+    if (lk < 0.18) for (let y = 1.1; y < 1.6; y += 0.16) b.box(0.585, 0.06, 0.335, 0, y, 0, '#ffffff');
+    else if (lk < 0.3) { b.box(0.62, 0.5, 0.36, 0, 1.38, 0, pick(['#37474f', '#7b1fa2', '#00796b', '#bf360c'])); b.box(0.4, 0.14, 0.14, 0, 1.64, -0.2, '#37474f'); }
+    else if (lk < 0.4) b.box(0.4, 0.2, 0.4, 0, 2.2, 0, pick(['#e91e63', '#00bcd4', '#ff9800', '#8bc34a']));
+    else if (lk < 0.5) { b.box(0.12, 0.32, 0.12, 0, 2.0, -0.3, hair); b.box(0.1, 0.1, 0.1, 0, 1.82, -0.3, hair); }
+    else if (lk < 0.58) b.box(0.4, 0.1, 0.38, 0, 1.66, 0.01, pick(['#e53935', '#fdd835', '#43a047']));
   }
   const body = new THREE.Mesh(b.build(), m.vc); body.castShadow = true;
   g.add(body);

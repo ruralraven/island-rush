@@ -1227,6 +1227,7 @@ function treeGeos() {
     for (let k = 0; k < n1; k++) { const a = k * (G.lite ? 1.26 : 0.785) + 0.3, r = 1.7, y = 3.4 + (k % 3) * 0.55; round.sphere(1.25 + (k % 2) * 0.15, Math.cos(a) * r, y, Math.sin(a) * r, k % 3 === 0 ? dk[1] : md[k % 3], 1, 0.9, 1, sg); }
     for (let k = 0; k < (G.lite ? 2 : 6); k++) { const a = k * (G.lite ? 3.1 : 1.05) + 0.9, r = 1.0 + (k % 2) * 0.45, y = 5.0 + (k % 3) * 0.4; round.sphere(1.15, Math.cos(a) * r, y, Math.sin(a) * r, lt[k % 3], 1, 0.88, 1, sg); }
     if (!G.lite) round.sphere(1.0, 0.1, 6.0, -0.1, lt[0], 1, 0.9, 1, sg);
+    if (!G.lite) for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.2; round.sphere(0.55, Math.cos(a) * 2.35, 3.6 + (k % 3) * 0.9, Math.sin(a) * 2.35, k % 2 ? lt[1] : dk[2], 1, 0.9, 1, 5); } // leaf clumps on the canopy surface
   }
   const palm = new Builder();
   for (let k = 0; k < 5; k++) palm.cyl(0.2 - k * 0.015, 0.24 - k * 0.015, 1.5, k * 0.18, 0.75 + k * 1.45, 0, '#a1887f', 0, 0, -0.12, 6);
@@ -1527,13 +1528,14 @@ export function updateWorld(dt, camPos, focus) {
   // v7.1 golden hour: sun 10-35 degrees up -> warm gold light, cool blue sky light, warm hazy horizon
   const gold = sd.y > 0 ? Math.exp(-Math.pow((sd.y - 0.4) / 0.24, 2)) : 0, dusk = Math.max(dusk0, gold * 0.55);
   G.night = 1 - day;
+  G.sunDir = sd; G.gold = gold;
   const lightDir = sd.y > 0 ? sd : new THREE.Vector3(-sd.x, -sd.y, sd.z);
   sun.position.copy(focus).addScaledVector(lightDir, 200); shadowTarget.position.copy(focus);
   sun.intensity = sd.y > 0 ? 0.3 + 2.0 * day - gold * 0.1 : 0.25;
   sun.color.setRGB(1, lerp(0.88, 0.64, dusk0), lerp(0.72, 0.4, dusk0)).lerp(tmpC.set(0xffa550), gold);
   if (sd.y <= 0) sun.color.setRGB(0.55, 0.65, 1);
-  hemi.intensity = (0.35 + 0.85 * day) * (1 + gold * 0.12);
-  hemi.color.set(0xcfe6ff).lerp(tmpC.set(0x8db4f4), gold); hemi.groundColor.set(0x6b7a4a).lerp(tmpC.set(0x7a6a48), gold);
+  hemi.intensity = (0.35 + 0.85 * day) * (1 + gold * 0.32);
+  hemi.color.set(0xcfe6ff).lerp(tmpC.set(0xa6c4f0), gold); hemi.groundColor.set(0x6b7a4a).lerp(tmpC.set(0x7a6a48), gold);
   const top = tmpC.setRGB(lerp(0.03, 0.3, day), lerp(0.05, 0.58, day), lerp(0.16, 0.88, day));
   sky.material.uniforms.top.value.copy(top);
   const hor = new THREE.Color().setRGB(lerp(0.08, 0.8, day), lerp(0.1, 0.87, day), lerp(0.22, 0.93, day)).lerp(new THREE.Color(1, 0.72, 0.5), dusk * 0.6).lerp(tmpC.set(1, 0.7, 0.42), gold * 0.55);

@@ -8,6 +8,7 @@ import { initPaint, updatePaint, setEquipped, blaster, decalCount, modelDecalCou
 import { initDetail, updateDetail } from './detail.js';
 import { initEffects, updateEffects } from './effects.js';
 import { initDetail6, updateDetail6 } from './detail6.js';
+import { initDetail72, updateDetail72 } from './detail72.js';
 import { initLook7, updateLook7, grassCount, grassAt } from './look7.js';
 import { initAttractions, updateAttractions, attractionPrompt, attractionUse, isRiding } from './attractions.js';
 import { initDealer, updateDealer, openDealer, owned, isOpen as dealerOpen, renderDealer } from './dealer.js';
@@ -89,7 +90,7 @@ const steps = [
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
   ['Opening the doors…', () => { initInteriors(scene); initJobs(scene); initChase(scene, events); }],
-  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); }],
+  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); initDetail72(scene); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -344,7 +345,7 @@ function step(dt) {
   updateMissions(dt);
   if (G.bustMeter >= 1) { busted(); return; }
   updateCamera(dt);
-  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos);
+  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos); updateDetail72(dt, p.pos, camera);
   // prompts
   const ap = interiorPrompt() || jobPrompt() || attractionPrompt();
   if (ap) ui.prompt(ap);

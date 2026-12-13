@@ -64,6 +64,17 @@ function buildGlass(scene) {
   glassMat = G.lite
     ? new THREE.MeshLambertMaterial({ vertexColors: true, map: t.map, envMap: cubeRT.texture, combine: THREE.MixOperation, reflectivity: 0.12, emissive: 0xffe0b0, emissiveMap: t.lit, emissiveIntensity: 0 })
     : new THREE.MeshStandardMaterial({ vertexColors: true, map: t.map, envMap: cubeRT.texture, envMapIntensity: 1.25, metalness: 0.88, roughness: 0.16, emissive: 0xffe0b0, emissiveMap: t.lit, emissiveIntensity: 0 });
+  if (G.lite) {
+    // fake sky reflection: world-height gradient (deeper blue low, brighter sky blue high) plus a soft sun-side glint
+    glassMat.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying float vWY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+      sh.fragmentShader = 'varying float vWY;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        float gy = clamp(vWY / 120.0, 0.0, 1.0);
+        diffuseColor.rgb *= mix(vec3(0.55, 0.9, 1.2), vec3(0.8, 1.15, 1.55), gy);
+        diffuseColor.rgb += vec3(0.02, 0.06, 0.12) * (0.4 + gy) + vec3(0.08, 0.05, 0.02) * smoothstep(0.55, 1.0, gy) * 0.6;`);
+    };
+    glassMat.customProgramCacheKey = () => 'glassLite72';
+  }
   m.glassWall = glassMat;
   if (glassB.pos.length) {
     // soften the per-tower pastel tint so the glass reads as glass
@@ -76,6 +87,7 @@ function buildGlass(scene) {
 function buildBalconies(scene) {
   const b = new Builder(), m = getMats();
   let s = 4242; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const pk2 = a => a[(r() * a.length) | 0];
   const step = G.lite ? 7.2 : 3.6;
   for (const bx of skyBoxes) {
     const w = bx.x1 - bx.x0, d = bx.z1 - bx.z0;
@@ -94,17 +106,28 @@ function buildBalconies(scene) {
           const u = pad + k * 7.5 + 3.75, L = 5.8;
           const [sx, sz] = f.at(u, 0.75), [rx, rz] = f.at(u, 1.45);
           const W = f.ry ? 1.5 : L, D = f.ry ? L : 1.5;
-          b.box(W, 0.26, D, sx, y, sz, '#5d646b');                                    // dark slab
-          b.box(W + 0.1, 0.07, D + 0.1, sx, y + 0.15, sz, '#c9ced2');                 // light slab edge
+          b.box(W, 0.4, D, sx, y - 0.07, sz, '#3f464c');                              // thick dark slab
+          b.box(W + 0.12, 0.08, D + 0.12, sx, y + 0.17, sz, '#c9ced2');               // light slab edge
+          b.box(W * 0.96, 0.05, D * 0.96, sx, y + 0.22, sz, '#8a7f72');                // wooden deck
+          for (let q = 0; q <= (G.lite ? 1 : 2); q++) { const qu = (q / (G.lite ? 1 : 2) - 0.5) * (L - 0.2), [qx, qz] = f.at(u + qu, 1.45); b.box(0.07, 1.0, 0.07, qx, y + 0.7, qz, '#2e3a42'); } // railing posts
           b.box(f.ry ? 0.06 : L, 0.95, f.ry ? L : 0.06, rx, y + 0.62, rz, '#79d3ea');   // glass railing
           b.box(f.ry ? 0.1 : L + 0.1, 0.09, f.ry ? L + 0.1 : 0.1, rx, y + 1.12, rz, '#2e3a42'); // dark hand rail
           const [hx, hz] = f.at(u, 1.1);
           b.box(f.ry ? 0.42 : L * 0.8, 0.34, f.ry ? L * 0.8 : 0.42, hx, y + 0.45, hz, '#5a4636'); // planter box
           b.box(f.ry ? 0.5 : L * 0.78, 0.28, f.ry ? L * 0.78 : 0.5, hx, y + 0.76, hz, r() < 0.5 ? '#3f9a3a' : '#58b445'); // green bushes
+          const dr = r();
+          if (dr < 0.18) { // two chairs and a little table
+            const [tx, tz] = f.at(u - 1.4, 1.0), [cx2, cz2] = f.at(u + 0.3, 1.0);
+            b.box(0.5, 0.05, 0.5, tx, y + 0.65, tz, '#f5f0e6'); b.box(0.06, 0.42, 0.06, tx, y + 0.42, tz, '#555');
+            b.box(0.42, 0.06, 0.42, cx2, y + 0.45, cz2, pk2(['#e57373', '#4fc3f7', '#ffd54f'])); b.box(0.42, 0.45, 0.06, cx2, y + 0.72, cz2 + (f.ry ? 0 : -0.2), '#6d4c41');
+          } else if (dr < 0.3 && !G.lite) { // little umbrella
+            const [ux, uz] = f.at(u + 0.8, 1.0), uc = pk2(['#e53935', '#fdd835', '#43a047', '#1e88e5']);
+            b.box(0.05, 1.9, 0.05, ux, y + 1.05, uz, '#eee'); b.cyl(0.0, 1.1, 0.35, ux, y + 2.05, uz, uc, 0, 0, 0, 6);
+          }
           if (!G.lite) for (let q = 0; q < 2; q++) {
             const pu = u + (q ? 1.8 : -1.8) + (r() - 0.5), [px, pz] = f.at(pu, 0.9);
             b.box(0.45, 0.4, 0.45, px, y + 0.35, pz, '#a1887f');
-            b.sphere(0.5, px, y + 0.95, pz, r() < 0.5 ? '#3f8f33' : '#66bb52', 1, 1.2, 1, 5);
+            b.sphere(0.5, px, y + 0.95, pz, r() < 0.5 ? '#3f8f33' : '#66bb52', 1, 1.2, 1, 4);
           }
         }
       }
@@ -169,7 +192,7 @@ const GR = () => G.lite ? { R: 8, cell: 0.5, max: 1100 } : { R: 22, cell: 0.23, 
 function buildGrass(scene) {
   const cfg = GR();
   // phones: unlit (much cheaper per pixel); colours are pre-shaded to sit with the lit lawn
-  const base = G.lite ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0xc8d8a8 }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const base = G.lite ? new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, color: 0xc8d8a8 }) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, emissive: 0x20401a, emissiveIntensity: 0.9 }); // emissive lift keeps shaded lawn bright
   grass = new THREE.InstancedMesh(tuftGeo(), swayMat(base, 0.16), cfg.max);
   grass.count = 0; grass.frustumCulled = false; grass.receiveShadow = !G.lite;
   grass.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
