@@ -121,7 +121,7 @@ export function makeCar(kind, color, opts = {}) {
   if (opts.merged) {
     for (const [x, z] of wPos) b.add(wheelGeo, new THREE.Matrix4().compose(new THREE.Vector3(x, 0.4 * wr, z), new THREE.Quaternion(), new THREE.Vector3(wr, wr, wr)), '#222222');
   }
-  const body = new THREE.Mesh(b.build(), m.vc); body.castShadow = true;
+  const body = new THREE.Mesh(b.build(), m.car || m.vc); body.castShadow = true;
   const lm = new THREE.Mesh(lights.build(), m.vcGlow);
   g.add(body, lm); g.userData.lights = lm;
   if (!opts.merged) for (const [x, z] of wPos) {

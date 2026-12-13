@@ -34,6 +34,14 @@ A free-roam island game. You can walk, drive, sail and fly around Sunny Isle. It
 
 Your progress saves in your browser. It is made with [Three.js](https://threejs.org) (MIT), which is included in `vendor/`.
 
+## What's new in v7: the realistic look
+- **Golden-hour lighting:** filmic (ACES) tone mapping, a warm low sun with soft shadows, a sky light, a hazy blue sky with matching fog, and big puffy clouds. New games start in the late afternoon.
+- **Glass skyscrapers:** the four downtown towers have glass curtain walls with aluminium frames that reflect the live sky, lit windows at night, and rows of balconies with glass railings and potted plants. Each tower stands on a green lawn with stone edging.
+- **Brick mid-rise town:** the town blocks use warm brick and stone colours, with the shop fronts on the ground floor.
+- **Thick grass** grows around you on lawns and fields. The trees are fuller and leafier, and cars have shiny paint that reflects the sky.
+- **New HUD:** dark pill for money, gold wanted stars, a round white-ringed minimap and big round Splat / Run / Jump buttons. On phones the map, day/night, sound and pause buttons sit above the big buttons. All the buttons from before are still there.
+- Phones (lite mode) get less grass, simpler trees and glass, and a small cheap shadow. Graphics turn down by themselves if the game runs slowly.
+
 ## What's new in v4: more detail everywhere
 - Town: shop fronts with glass windows and name signs (they glow at night), balconies, fire escapes, ledges, rooftop solar panels and vents, curbs, lane lines, stop lines, manholes, bus stops, benches, planters, bike racks, parking meters, street signs and parked cars along the streets.
 - Nature: grass tufts, flowers, birch, cypress and autumn maple trees, flowering bushes, a snowy mountain top, foam along the shore and seagulls.

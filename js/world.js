@@ -342,6 +342,7 @@ function makeMaterials() {
     noise, asphalt, road,
     terrain: new THREE.MeshLambertMaterial({ vertexColors: true, map: noise }),
     vc: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    car: G.lite ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x555555 }), // v7 shiny paint; envMap added by look7
     vcGlow: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffd590, emissiveIntensity: 0 }),
     road: new THREE.MeshLambertMaterial({ map: road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     asphalt: new THREE.MeshLambertMaterial({ map: asphalt, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
@@ -353,6 +354,7 @@ function makeMaterials() {
   return mats;
 }
 export function getMats() { return mats; }
+export function skyObjs() { return { sky, clouds, sun, hemi }; }
 // v6.1 wind: instanced plants bend more the higher a vertex is above the plant's base
 export const windU = { value: 0 };
 const swayCache = new Map();
@@ -578,22 +580,32 @@ function buildSky(scene) {
   scene.add(stars);
   // clouds
   const b = new Builder();
-  for (let i = 0; i < 26; i++) {
-    const cx = rr(-1200, 1300), cz = rr(-1200, 1200), cy = rr(170, 240);
-    for (let k = 0; k < 5; k++) b.sphere(rr(18, 34), cx + rr(-40, 40), cy + rr(-6, 8), cz + rr(-20, 20), '#ffffff', 1.6, 0.55, 1, 8);
+  // v7: big puffy cumulus clouds, flat grey-ish bottoms and bright tops
+  let cs = 9127; const rr = (a, b) => { cs = (cs * 16807) % 2147483647; return a + (b - a) * (cs / 2147483647); }; // own rng: keeps the town layout seed untouched
+  for (let i = 0; i < (G.lite ? 22 : 34); i++) {
+    const cx = rr(-1300, 1300), cz = rr(-1300, 1300), cy = rr(150, 230), sz = rr(0.8, 1.5);
+    for (let k = 0; k < 12; k++) { const t = k / 12, rad = rr(16, 30) * sz * (1 - t * 0.35); b.sphere(rad, cx + rr(-55, 55) * sz, cy + t * 30 * sz, cz + rr(-30, 30) * sz, t < 0.3 ? '#dfe5ee' : t < 0.6 ? '#f2f5f9' : '#ffffff', 1.25, 0.8, 1, G.lite ? 7 : 10); }
+    b.sphere(46 * sz, cx, cy - 4, cz, '#d8dfe9', 1.6, 0.25, 1, 10);
   }
   clouds = new THREE.Mesh(b.build(), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.92, emissive: 0xffffff, emissiveIntensity: 0.35 }));
+  clouds.material.transparent = false; clouds.material.opacity = 1;
   scene.add(clouds);
-  sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
-  hemi = new THREE.HemisphereLight(0xcfe9ff, 0x5c7a45, 1.1);
+  sun = new THREE.DirectionalLight(0xffe2b8, 2.4);
+  hemi = new THREE.HemisphereLight(0xcfe6ff, 0x6b7a4a, 1.0);
   scene.add(sun, hemi);
   shadowTarget = new THREE.Object3D(); scene.add(shadowTarget); sun.target = shadowTarget;
+  sun.castShadow = true;
   if (!G.lite) {
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    const s = sun.shadow.camera; s.left = -70; s.right = 70; s.top = 70; s.bottom = -70; s.near = 1; s.far = 400;
+    sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 3;
+    const s = sun.shadow.camera; s.left = -80; s.right = 80; s.top = 80; s.bottom = -80; s.near = 1; s.far = 450;
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+  } else {
+    // phones: one small, cheap shadow map close to the player
+    sun.shadow.mapSize.set(1024, 1024);
+    const s = sun.shadow.camera; s.left = -32; s.right = 32; s.top = 32; s.bottom = -32; s.near = 1; s.far = 400;
+    sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.8;
   }
-  scene.fog = new THREE.Fog(0xbfe6ff, G.lite ? 160 : 260, G.lite ? 620 : 1050);
+  scene.fog = new THREE.Fog(0xbfe6ff, G.lite ? 140 : 200, G.lite ? 640 : 1100);
 }
 
 function ribbon(pts, hw, closed, yOff, uScale = 1) {
@@ -697,7 +709,7 @@ function buildTown(scene) {
   scene.add(new THREE.Mesh(poleB.build(), mats.vc));
 
   // blocks
-  const palette = ['#f2e6d0', '#e8c9a0', '#d4e4ef', '#f6d6d6', '#d9ead3', '#fff2cc', '#e6e0f8', '#cfd8dc', '#ffe0b2', '#c8e6c9', '#b3cde0', '#f8bbd0'];
+  const palette = ['#c8735a', '#b5604a', '#d99a7a', '#a8573f', '#e2c4a2', '#d6b48e', '#efe1cb', '#bf7d5f', '#cf8a68', '#dcccb0', '#b86a50', '#e8d6bc'];
   const roofPal = ['#6d6d6d', '#8a7f72', '#5b6470', '#7b5e57', '#4f5b66'];
   const lampPos = [];
   const treesTown = [];
@@ -828,7 +840,8 @@ function buildStation(x0, x1, z0, z1, det, glow, wb) {
 }
 function buildPlaza(cx, cz, bx0, bx1, bz0, bz1, side, det, trees) {
   const Y = TOWN_Y;
-  side.box(bx1 - bx0 - 7, 0.32, bz1 - bz0 - 7, cx, Y + 0.16, cz, '#7fbf5f');
+  side.box(bx1 - bx0 - 7, 0.32, bz1 - bz0 - 7, cx, Y + 0.16, cz, '#6fae4a');
+  lawns.push({ x0: bx0 + 3.5, x1: bx1 - 3.5, z0: bz0 + 3.5, z1: bz1 - 3.5, y: Y + 0.32, plaza: { cx, cz } });
   side.box(bx1 - bx0 - 7, 0.34, 5, cx, Y + 0.17, cz, '#d7cbb3'); side.box(5, 0.34, bz1 - bz0 - 7, cx, Y + 0.17, cz, '#d7cbb3');
   side.cyl(9, 9, 0.36, cx, Y + 0.18, cz, '#d7cbb3', 0, 0, 0, 24);
   det.cyl(6, 6.4, 0.9, cx, Y + 0.6, cz, '#b0bec5', 0, 0, 0, 24);
@@ -848,6 +861,9 @@ function buildPlaza(cx, cz, bx0, bx1, bz0, bz1, side, det, trees) {
   det.box(2.4, 1.2, 2.4, cx + 22, Y + 0.9, cz - 22, '#9e9e9e'); det.sphere(1, cx + 22, Y + 2.6, cz - 22, '#c5a880', 0.8, 1.4, 0.8);
 }
 export const skyscrapers = [];
+export const skyBoxes = []; // v7: tower boxes for glass, balconies
+export const lawns = [];    // v7: lawn rectangles for the thick grass
+export const glassB = new Builder(true);
 const SKY = { '2,0': 0, '3,0': 1, '2,2': 2, '3,2': 3 };
 function buildSkyscraper(n, bx0, bx1, bz0, bz1, det, glow, wa, wb, trees) {
   const Y = TOWN_Y, cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
@@ -857,17 +873,21 @@ function buildSkyscraper(n, bx0, bx1, bz0, bz1, det, glow, wa, wb, trees) {
     { name: 'Twin Peaks', color: '#b9e4c9', roof: '#455a64', twin: true, crown: '#69f0ae' },
     { name: 'Rush Tower', color: '#e1bee7', roof: '#4a148c', tiers: [[36, 36, 84], [30, 30, 50], [22, 22, 30]], spire: 18, star: true, crown: '#ffd54f' },
   ];
-  const d = defs[n], walls = n % 2 ? wb : wa;
-  det.box(bx1 - bx0 - 7, 0.08, bz1 - bz0 - 7, cx, Y + 0.34, cz, n % 2 ? '#d7cbb3' : '#cfd8dc');
+  const d = defs[n], walls = glassB;
+  // v7: a green lawn around each tower with a stone path to the door
+  det.box(bx1 - bx0 - 7, 0.08, bz1 - bz0 - 7, cx, Y + 0.34, cz, '#6fae4a');
+  det.box(bx1 - bx0 - 6.4, 0.22, 0.35, cx, Y + 0.4, bz1 - 3.7, '#bdb6a8'); det.box(bx1 - bx0 - 6.4, 0.22, 0.35, cx, Y + 0.4, bz0 + 3.7, '#bdb6a8');
+  det.box(0.35, 0.22, bz1 - bz0 - 6.4, bx0 + 3.7, Y + 0.4, cz, '#bdb6a8'); det.box(0.35, 0.22, bz1 - bz0 - 6.4, bx1 - 3.7, Y + 0.4, cz, '#bdb6a8');
+  lawns.push({ x0: bx0 + 4, x1: bx1 - 4, z0: bz0 + 4, z1: bz1 - 4, y: Y + 0.38, tower: true });
   for (const [ox, oz] of [[-26, -26], [26, -26], [-26, 26], [26, 26]]) trees.push([cx + ox, cz + oz]);
   let y0 = Y + 0.3, last, zf, x0t, x1t, z0t, z1t;
   if (d.twin) {
-    addBuilding(walls, det, cx - 17, cx - 2, cz - 15, cz + 15, 108, d.color, d.roof, y0);
-    addBuilding(walls, det, cx + 2, cx + 17, cz - 15, cz + 15, 90, '#c8e6c9', d.roof, y0);
+    addBuilding(walls, det, cx - 17, cx - 2, cz - 15, cz + 15, 108, d.color, d.roof, y0); skyBoxes.push({ x0: cx - 17, x1: cx - 2, z0: cz - 15, z1: cz + 15, y0, y1: y0 + 108, n });
+    addBuilding(walls, det, cx + 2, cx + 17, cz - 15, cz + 15, 90, '#c8e6c9', d.roof, y0); skyBoxes.push({ x0: cx + 2, x1: cx + 17, z0: cz - 15, z1: cz + 15, y0, y1: y0 + 90, n });
     det.box(4.2, 3, 8, cx, y0 + 70, cz, '#90a4ae'); glow.box(4.3, 0.4, 8.1, cx, y0 + 69, cz, '#69f0ae');
     x0t = cx - 17; x1t = cx - 2; z0t = cz - 15; z1t = cz + 15; y0 += 108; zf = cz + 15;
   } else {
-    for (const [w, dd, h] of d.tiers) { x0t = cx - w / 2; x1t = cx + w / 2; z0t = cz - dd / 2; z1t = cz + dd / 2; addBuilding(walls, det, x0t, x1t, z0t, z1t, h, d.color, d.roof, y0); y0 += h; }
+    for (const [w, dd, h] of d.tiers) { x0t = cx - w / 2; x1t = cx + w / 2; z0t = cz - dd / 2; z1t = cz + dd / 2; addBuilding(walls, det, x0t, x1t, z0t, z1t, h, d.color, d.roof, y0); skyBoxes.push({ x0: x0t, x1: x1t, z0: z0t, z1: z1t, y0, y1: y0 + h, n }); y0 += h; }
     zf = cz + d.tiers[0][1] / 2;
   }
   const top = y0, dx = d.twin ? cx - 9.5 : cx;
@@ -1200,7 +1220,8 @@ function treeGeos() {
   pine.cyl(0, 2.4, 4, 0, 4, 0, '#2e7d32', 0, 0, 0, 7); pine.cyl(0, 1.8, 3.4, 0, 6, 0, '#388e3c', 0, 0, 0, 7); pine.cyl(0, 1.1, 2.4, 0, 7.8, 0, '#43a047', 0, 0, 0, 7);
   const round = new Builder();
   round.cyl(0.22, 0.3, 2.6, 0, 1.3, 0, '#795548', 0, 0, 0, 6);
-  round.sphere(1.9, 0, 3.8, 0, '#4caf50', 1, 0.9, 1, 7); round.sphere(1.3, 0.8, 4.6, 0.4, '#66bb6a', 1, 1, 1, 6); round.sphere(1.2, -0.7, 4.3, -0.5, '#43a047', 1, 1, 1, 6);
+  round.sphere(2.0, 0, 3.9, 0, '#4a9a3c', 1, 0.9, 1, G.lite ? 7 : 9);
+  for (let k = 0; k < (G.lite ? 4 : 9); k++) { const a = k * (G.lite ? 1.57 : 2.4), r = k < 6 ? 1.5 : 0.7, y = k < 6 ? 3.7 + (k % 2) * 0.8 : 5.1; round.sphere(k < 6 ? 1.25 : 1.15, Math.cos(a) * r, y, Math.sin(a) * r, ['#5aa845', '#4e9b3a', '#6cb84f', '#3f8a32'][k % 4], 1, 0.9, 1, G.lite ? 6 : 7); }
   const palm = new Builder();
   for (let k = 0; k < 5; k++) palm.cyl(0.2 - k * 0.015, 0.24 - k * 0.015, 1.5, k * 0.18, 0.75 + k * 1.45, 0, '#a1887f', 0, 0, -0.12, 6);
   const top = new THREE.Vector3(0.9, 7.35, 0);
@@ -1501,12 +1522,12 @@ export function updateWorld(dt, camPos, focus) {
   const lightDir = sd.y > 0 ? sd : new THREE.Vector3(-sd.x, -sd.y, sd.z);
   sun.position.copy(focus).addScaledVector(lightDir, 200); shadowTarget.position.copy(focus);
   sun.intensity = sd.y > 0 ? 0.3 + 2.0 * day : 0.25;
-  sun.color.setRGB(1, lerp(0.95, 0.6, dusk), lerp(0.85, 0.4, dusk));
+  sun.color.setRGB(1, lerp(0.88, 0.64, dusk), lerp(0.72, 0.4, dusk));
   if (sd.y <= 0) sun.color.setRGB(0.55, 0.65, 1);
   hemi.intensity = 0.35 + 0.85 * day;
-  const top = tmpC.setRGB(lerp(0.03, 0.23, day), lerp(0.05, 0.56, day), lerp(0.16, 0.9, day));
+  const top = tmpC.setRGB(lerp(0.03, 0.3, day), lerp(0.05, 0.58, day), lerp(0.16, 0.88, day));
   sky.material.uniforms.top.value.copy(top);
-  const hor = new THREE.Color().setRGB(lerp(0.08, 0.75, day), lerp(0.1, 0.9, day), lerp(0.22, 1.0, day)).lerp(new THREE.Color(1, 0.6, 0.35), dusk * 0.7);
+  const hor = new THREE.Color().setRGB(lerp(0.08, 0.8, day), lerp(0.1, 0.87, day), lerp(0.22, 0.93, day)).lerp(new THREE.Color(1, 0.72, 0.5), dusk * 0.6);
   sky.material.uniforms.hor.value.copy(hor);
   sky.material.uniforms.sunDir.value.copy(sd); sky.material.uniforms.uTime.value = G.time; sky.material.uniforms.dusk.value = dusk; sky.material.uniforms.nightK.value = G.night;
   windU.value = G.time;

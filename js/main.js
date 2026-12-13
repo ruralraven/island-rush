@@ -8,6 +8,7 @@ import { initPaint, updatePaint, setEquipped, blaster, decalCount, modelDecalCou
 import { initDetail, updateDetail } from './detail.js';
 import { initEffects, updateEffects } from './effects.js';
 import { initDetail6, updateDetail6 } from './detail6.js';
+import { initLook7, updateLook7, grassCount, grassAt } from './look7.js';
 import { initAttractions, updateAttractions, attractionPrompt, attractionUse, isRiding } from './attractions.js';
 import { initDealer, updateDealer, openDealer, owned, isOpen as dealerOpen, renderDealer } from './dealer.js';
 import { spawnTraffic, spawnPeds, spawnPolice, updateNPCs, commitOffense, clearWanted, resetCopsAway, setToast, whoSaw } from './npcs.js';
@@ -32,7 +33,10 @@ const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !G.lite, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, G.lite ? 1.25 : 1.75));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = !G.lite; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// v7: filmic tone mapping for the warm, realistic golden-hour look
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.22;
+document.body.classList.toggle('touch', !!G.isTouch);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 2100);
 G.scene = scene; G.camera = camera; G.renderer = renderer;
@@ -85,7 +89,7 @@ const steps = [
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
   ['Opening the doors…', () => { initInteriors(scene); initJobs(scene); initChase(scene, events); }],
-  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); }],
+  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -171,7 +175,7 @@ function startGame() {
   ui.toast('Police only chase you if they SEE you do something bad.');
 }
 function toggleMute() { setMuted(!G.muted); $('b-mute').textContent = G.muted ? '🔇' : '🔊'; saveGame(true); }
-function toggleDay() { G.dayT = G.night > 0.5 ? 0.3 : 0.82; $('b-day').textContent = G.night > 0.5 ? '🌙' : '☀️'; }
+function toggleDay() { G.dayT = G.night > 0.5 ? 0.64 : 0.82; $('b-day').textContent = G.night > 0.5 ? '🌙' : '☀️'; }
 function openGarage() { G.paused = true; clearKeys(); show('garage'); }
 function closeGarage() { show('garage', false); if (!G.started) show('title'); else G.paused = false; }
 function openMap() { G.paused = true; clearKeys(); drawBigMap(); show('map'); }
@@ -279,7 +283,7 @@ function perfCheck(rdt) {
     scene.traverse(o => { if (o.isDirectionalLight) o.castShadow = false; });
     if (!G.lite) ui.toast('Switched to faster graphics so the game runs smoother.');
   } else {
-    renderer.setPixelRatio(0.8); scene.fog.near = 140; scene.fog.far = 520; G.farDist = 480;
+    renderer.setPixelRatio(0.8); G.lessGrass = true; scene.fog.near = 140; scene.fog.far = 520; G.farDist = 480;
   }
 }
 function titleCamera(dt) {
@@ -340,7 +344,7 @@ function step(dt) {
   updateMissions(dt);
   if (G.bustMeter >= 1) { busted(); return; }
   updateCamera(dt);
-  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6();
+  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos);
   // prompts
   const ap = interiorPrompt() || jobPrompt() || attractionPrompt();
   if (ap) ui.prompt(ap);
@@ -430,3 +434,5 @@ window.__v6 = { rooms: _rooms, doors: _doors, jobMarkers: _jobMarkers, enterRoom
 G.camYawTo = y => { cam.yaw = y; };
 window.__paint = { decalCount, modelDecalCount, range: _range, targets: _targets };
 window.__mods = { markers: _markers, endMission: _endMission, ramps: _ramps, starSpots: _starSpots };
+import { skyBoxes as _skyBoxes, lawns as _lawns } from "./world.js";
+window.__v7 = { grassCount, grassAt, skyBoxes: _skyBoxes, lawns: _lawns };
