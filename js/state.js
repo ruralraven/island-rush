@@ -2,7 +2,7 @@
 export const G = {
   scene: null, camera: null, renderer: null,
   lite: false, isTouch: false,
-  time: 0, dt: 0, dayT: 0.64, night: 0,
+  time: 0, dt: 0, dayT: 0.7, night: 0,
   paused: true, started: false,
   player: null, vehicles: [], traffic: [], peds: [], police: [],
   wanted: 0, wantedFlash: 0, hideTimer: 0, bustMeter: 0, seenTimer: 0,

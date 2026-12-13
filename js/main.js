@@ -34,7 +34,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: !G.lite, powerPref
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, G.lite ? 1.25 : 1.75));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 // v7: filmic tone mapping for the warm, realistic golden-hour look
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.22;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
 document.body.classList.toggle('touch', !!G.isTouch);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -175,7 +175,7 @@ function startGame() {
   ui.toast('Police only chase you if they SEE you do something bad.');
 }
 function toggleMute() { setMuted(!G.muted); $('b-mute').textContent = G.muted ? '🔇' : '🔊'; saveGame(true); }
-function toggleDay() { G.dayT = G.night > 0.5 ? 0.64 : 0.82; $('b-day').textContent = G.night > 0.5 ? '🌙' : '☀️'; }
+function toggleDay() { G.dayT = G.night > 0.5 ? 0.7 : 0.82; $('b-day').textContent = G.night > 0.5 ? '🌙' : '☀️'; }
 function openGarage() { G.paused = true; clearKeys(); show('garage'); }
 function closeGarage() { show('garage', false); if (!G.started) show('title'); else G.paused = false; }
 function openMap() { G.paused = true; clearKeys(); drawBigMap(); show('map'); }
@@ -294,7 +294,7 @@ function titleCamera(dt) {
 }
 function step(dt) {
   G.time += dt;
-  G.dayT = (G.dayT + dt / 480) % 1;
+  G.dayT = (G.dayT + dt / 480 * (G.dayT > 0.6 && G.dayT < 0.74 ? 0.25 : 1)) % 1; // v7.1: linger in the golden hour
   const inp = readInput();
   const p = G.player;
   // one-shot actions

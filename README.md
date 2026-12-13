@@ -34,6 +34,12 @@ A free-roam island game. You can walk, drive, sail and fly around Sunny Isle. It
 
 Your progress saves in your browser. It is made with [Three.js](https://threejs.org) (MIT), which is included in `vendor/`.
 
+## What's new in v7.1: golden hour polish
+- **Late-afternoon start:** the game now starts with a low, warm gold sun (about 20-25 degrees up), long shadows, a cooler blue sky light for contrast, a warm hazy horizon and gold-lit clouds. The late afternoon lasts about four times longer than the rest of the day.
+- **Blue glass towers:** darker blue-teal glass that mirrors the sky, with silver window grids, lighter and darker panels, darker balcony slabs, glass railings and green planters and bushes on the balconies.
+- **Lusher lawns:** shorter, thinner, denser grass blades with soft colour variation. Trees have fuller, lumpier canopies in darker and lighter greens.
+- Phones keep the cheaper lite versions of all of this.
+
 ## What's new in v7: the realistic look
 - **Golden-hour lighting:** filmic (ACES) tone mapping, a warm low sun with soft shadows, a sky light, a hazy blue sky with matching fog, and big puffy clouds. New games start in the late afternoon.
 - **Glass skyscrapers:** the four downtown towers have glass curtain walls with aluminium frames that reflect the live sky, lit windows at night, and rows of balconies with glass railings and potted plants. Each tower stands on a green lawn with stone edging.

@@ -10,21 +10,23 @@ let cubeRT = null, cubeCam = null, glassMat = null, lastEnvT = -9, grass = null,
 const ENV_LAYER = 7;
 
 function glassTextures() {
-  // one window cell (4m wide, 3.6m tall): two panes, light aluminium frames and a floor band
-  const map = canvasTex(128, 128, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#58768f'); gr.addColorStop(0.75, '#2f465c'); gr.addColorStop(1, '#283c50');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#d9dee3'; g.fillRect(0, h - 16, w, 16); // floor slab band
-    g.fillStyle = '#b9c1c8'; g.fillRect(0, h - 18, w, 3);
-    g.fillStyle = '#cfd5da'; g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h); g.fillRect(w / 2 - 2, 0, 4, h - 16); // mullions
-    g.fillRect(0, 0, w, 3);
+  // 4x4 window cells (each 4m x 3.6m): dark blue-teal panes with lighter and darker panels, silver mullions and floor bands
+  const map = canvasTex(512, 512, (g, w, h) => {
+    let s = 31; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const cw = w / 4, ch = h / 4;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const x = i * cw, y = j * ch, k = r(), L = 0.8 + k * 0.5; // panel tone: darker and lighter
+      for (const [half, hx] of [[0, 0], [1, cw / 2]]) {
+        const t = L * (0.92 + r() * 0.16);
+        const gr = g.createLinearGradient(0, y, 0, y + ch);
+        gr.addColorStop(0, `rgb(${28 * t | 0},${86 * t | 0},${112 * t | 0})`); gr.addColorStop(0.7, `rgb(${15 * t | 0},${54 * t | 0},${76 * t | 0})`); gr.addColorStop(1, `rgb(${10 * t | 0},${40 * t | 0},${64 * t | 0})`);
+        g.fillStyle = gr; g.fillRect(x + hx, y, cw / 2, ch);
+      }
+      g.fillStyle = '#c9d3da'; g.fillRect(x, y + ch - 14, cw, 14); g.fillStyle = '#8d9aa4'; g.fillRect(x, y + ch - 16, cw, 3); // floor band
+      g.fillStyle = '#dfe6ea'; g.fillRect(x, y, 6, ch); g.fillRect(x + cw - 6, y, 6, ch); g.fillRect(x + cw / 2 - 2.5, y, 5, ch - 14); g.fillRect(x, y, cw, 4); // mullion grid
+    }
   });
-  map.anisotropy = 8;
-  const spec = canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#1a1a1a'; g.fillRect(0, h - 18, w, 18); g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h); g.fillRect(w / 2 - 2, 0, 4, h); g.fillRect(0, 0, w, 3);
-  });
-  spec.colorSpace = THREE.NoColorSpace;
+  map.anisotropy = 8; map.repeat.set(1 / 4, 1 / 4);
   // night: a random 8x8 block of lit panes
   const lit = canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
@@ -35,7 +37,7 @@ function glassTextures() {
     }
   });
   lit.repeat.set(1 / 8, 1 / 8);
-  return { map, spec, lit };
+  return { map, lit };
 }
 
 function buildEnv(scene) {
@@ -58,13 +60,14 @@ function captureEnv() {
 
 function buildGlass(scene) {
   const m = getMats(), t = glassTextures();
-  const gopt = { vertexColors: true, map: t.map, specularMap: t.spec, envMap: cubeRT.texture, combine: THREE.MixOperation, reflectivity: G.lite ? 0.6 : 0.7, emissive: 0xffe0b0, emissiveMap: t.lit, emissiveIntensity: 0 };
-  // phones: Lambert (no specular highlight) but the same sky reflection
-  glassMat = G.lite ? new THREE.MeshLambertMaterial(gopt) : new THREE.MeshPhongMaterial({ ...gopt, shininess: 110, specular: 0x9aa8b6 });
+  // desktop: shiny metal-like glass that mirrors the sky (blue-teal tinted); phones: cheap Lambert with a sky mix
+  glassMat = G.lite
+    ? new THREE.MeshLambertMaterial({ vertexColors: true, map: t.map, envMap: cubeRT.texture, combine: THREE.MixOperation, reflectivity: 0.12, emissive: 0xffe0b0, emissiveMap: t.lit, emissiveIntensity: 0 })
+    : new THREE.MeshStandardMaterial({ vertexColors: true, map: t.map, envMap: cubeRT.texture, envMapIntensity: 1.25, metalness: 0.88, roughness: 0.16, emissive: 0xffe0b0, emissiveMap: t.lit, emissiveIntensity: 0 });
   m.glassWall = glassMat;
   if (glassB.pos.length) {
     // soften the per-tower pastel tint so the glass reads as glass
-    const c = glassB.col; for (let i = 0; i < c.length; i++) c[i] = 0.55 + c[i] * 0.45;
+    const c = glassB.col; for (let i = 0; i < c.length; i++) c[i] = (G.lite ? 0.5 : 0.82) + c[i] * 0.18;
     const mesh = new THREE.Mesh(glassB.build(), glassMat); mesh.castShadow = !G.lite; mesh.receiveShadow = true; scene.add(mesh);
   }
   if (m.car) { m.car.envMap = cubeRT.texture; m.car.combine = THREE.MixOperation; m.car.reflectivity = 0.22; m.car.needsUpdate = true; }
@@ -91,13 +94,17 @@ function buildBalconies(scene) {
           const u = pad + k * 7.5 + 3.75, L = 5.8;
           const [sx, sz] = f.at(u, 0.75), [rx, rz] = f.at(u, 1.45);
           const W = f.ry ? 1.5 : L, D = f.ry ? L : 1.5;
-          b.box(W, 0.22, D, sx, y, sz, '#e6e3dc');                                    // slab
-          b.box(f.ry ? 0.05 : L, 0.85, f.ry ? L : 0.05, rx, y + 0.55, rz, '#a9cfe0');   // glass railing
-          b.box(f.ry ? 0.09 : L + 0.05, 0.07, f.ry ? L + 0.05 : 0.09, rx, y + 1.0, rz, '#f2f2f2'); // hand rail
-          if (!G.lite && r() < 0.55) { // little potted plants
-            const pu = u + (r() - 0.5) * 4, [px, pz] = f.at(pu, 1.0);
-            b.box(0.45, 0.4, 0.45, px, y + 0.31, pz, '#a1887f');
-            b.sphere(0.42, px, y + 0.85, pz, r() < 0.5 ? '#4f9a3c' : '#6cb84f', 1, 1.15, 1, 5);
+          b.box(W, 0.26, D, sx, y, sz, '#5d646b');                                    // dark slab
+          b.box(W + 0.1, 0.07, D + 0.1, sx, y + 0.15, sz, '#c9ced2');                 // light slab edge
+          b.box(f.ry ? 0.06 : L, 0.95, f.ry ? L : 0.06, rx, y + 0.62, rz, '#79d3ea');   // glass railing
+          b.box(f.ry ? 0.1 : L + 0.1, 0.09, f.ry ? L + 0.1 : 0.1, rx, y + 1.12, rz, '#2e3a42'); // dark hand rail
+          const [hx, hz] = f.at(u, 1.1);
+          b.box(f.ry ? 0.42 : L * 0.8, 0.34, f.ry ? L * 0.8 : 0.42, hx, y + 0.45, hz, '#5a4636'); // planter box
+          b.box(f.ry ? 0.5 : L * 0.78, 0.28, f.ry ? L * 0.78 : 0.5, hx, y + 0.76, hz, r() < 0.5 ? '#3f9a3a' : '#58b445'); // green bushes
+          if (!G.lite) for (let q = 0; q < 2; q++) {
+            const pu = u + (q ? 1.8 : -1.8) + (r() - 0.5), [px, pz] = f.at(pu, 0.9);
+            b.box(0.45, 0.4, 0.45, px, y + 0.35, pz, '#a1887f');
+            b.sphere(0.5, px, y + 0.95, pz, r() < 0.5 ? '#3f8f33' : '#66bb52', 1, 1.2, 1, 5);
           }
         }
       }
@@ -142,10 +149,11 @@ export function grassAt(x, z) {
 }
 function tuftGeo() {
   const pos = [], col = [], nor = [];
-  const base = new THREE.Color('#3d7d2b'), tip = new THREE.Color('#a6da6c');
-  for (let i = 0; i < 4; i++) {
-    const a = i * 2.2 + 0.3, ca = Math.cos(a), sa = Math.sin(a), w = 0.055, ox = Math.cos(a * 1.7) * 0.12, oz = Math.sin(a * 1.3) * 0.12;
-    const lean = 0.12 + (i % 2) * 0.1, hh = 0.75 + (i % 3) * 0.15;
+  const base = new THREE.Color('#2f6f26'), tip = new THREE.Color('#8fcf5e');
+  const nb = G.lite ? 3 : 6;
+  for (let i = 0; i < nb; i++) {
+    const a = i * 2.2 + 0.3, ca = Math.cos(a), sa = Math.sin(a), w = G.lite ? 0.04 : 0.024, ox = Math.cos(a * 1.7) * 0.16, oz = Math.sin(a * 1.3) * 0.16;
+    const lean = 0.08 + (i % 3) * 0.07, hh = 0.55 + (i % 3) * 0.14;
     const p0 = [ox - ca * w, 0, oz - sa * w], p1 = [ox + ca * w, 0, oz + sa * w], p2 = [ox + sa * lean, hh, oz - ca * lean];
     pos.push(...p0, ...p1, ...p2);
     col.push(base.r, base.g, base.b, base.r, base.g, base.b, tip.r, tip.g, tip.b);
@@ -157,7 +165,7 @@ function tuftGeo() {
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
 }
-const GR = () => G.lite ? { R: 9, cell: 0.5, max: 1500 } : { R: 22, cell: 0.27, max: 22000 };
+const GR = () => G.lite ? { R: 8, cell: 0.5, max: 1100 } : { R: 22, cell: 0.23, max: 30000 };
 function buildGrass(scene) {
   const cfg = GR();
   // phones: unlit (much cheaper per pixel); colours are pre-shaded to sit with the lit lawn
@@ -178,11 +186,11 @@ function fillGrass(cx, cz) {
     const x = (i + hash(i, j, 1)) * cell, z = (j + hash(i, j, 2)) * cell;
     const d = Math.hypot(x - cx, z - cz); if (d > R) continue;
     const y = grassAt(x, z); if (y === null) continue;
-    const sc = (0.3 + hash(i, j, 3) * 0.2) * smooth(R, R * 0.72, d);
+    const sc = (0.36 + hash(i, j, 3) * 0.24) * smooth(R, R * 0.72, d);
     if (sc < 0.08) continue;
-    _p.set(x, y - 0.02, z); _q.setFromEuler(_e.set(0, hash(i, j, 4) * 6.28, 0)); _s.set(sc * 1.9, sc, sc * 1.9);
+    _p.set(x, y - 0.02, z); _q.setFromEuler(_e.set(0, hash(i, j, 4) * 6.28, 0)); _s.set(sc * 1.35, sc, sc * 1.35);
     grass.setMatrixAt(n, _m.compose(_p, _q, _s));
-    const v = hash(i, j, 5); _c.setRGB(0.85 + v * 0.3, 0.9 + v * 0.2, 0.75 + v * 0.2); grass.setColorAt(n, _c);
+    const v = hash(i, j, 5); _c.setRGB(0.78 + v * 0.42, 0.88 + v * 0.22, 0.62 + hash(i, j, 6) * 0.3); // soft yellow-green to deep green variation grass.setColorAt(n, _c);
     n++;
   }
   grass.count = n; grass.instanceMatrix.needsUpdate = true; if (grass.instanceColor) grass.instanceColor.needsUpdate = true;

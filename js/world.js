@@ -1220,8 +1220,14 @@ function treeGeos() {
   pine.cyl(0, 2.4, 4, 0, 4, 0, '#2e7d32', 0, 0, 0, 7); pine.cyl(0, 1.8, 3.4, 0, 6, 0, '#388e3c', 0, 0, 0, 7); pine.cyl(0, 1.1, 2.4, 0, 7.8, 0, '#43a047', 0, 0, 0, 7);
   const round = new Builder();
   round.cyl(0.22, 0.3, 2.6, 0, 1.3, 0, '#795548', 0, 0, 0, 6);
-  round.sphere(2.0, 0, 3.9, 0, '#4a9a3c', 1, 0.9, 1, G.lite ? 7 : 9);
-  for (let k = 0; k < (G.lite ? 4 : 9); k++) { const a = k * (G.lite ? 1.57 : 2.4), r = k < 6 ? 1.5 : 0.7, y = k < 6 ? 3.7 + (k % 2) * 0.8 : 5.1; round.sphere(k < 6 ? 1.25 : 1.15, Math.cos(a) * r, y, Math.sin(a) * r, ['#5aa845', '#4e9b3a', '#6cb84f', '#3f8a32'][k % 4], 1, 0.9, 1, G.lite ? 6 : 7); }
+  { // v7.1: full, lumpy canopy = dark core + rings of lighter and darker leaf clumps
+    const dk = ['#2f7a2c', '#3a8a33', '#2a6e2a'], md = ['#4a9a3c', '#55a843', '#459536'], lt = ['#74c05a', '#68b84f', '#82c964'];
+    const sg = G.lite ? 5 : 8, n1 = G.lite ? 4 : 8;
+    round.sphere(2.1, 0, 4.0, 0, dk[0], 1, 0.9, 1, sg + 1);
+    for (let k = 0; k < n1; k++) { const a = k * (G.lite ? 1.26 : 0.785) + 0.3, r = 1.7, y = 3.4 + (k % 3) * 0.55; round.sphere(1.25 + (k % 2) * 0.15, Math.cos(a) * r, y, Math.sin(a) * r, k % 3 === 0 ? dk[1] : md[k % 3], 1, 0.9, 1, sg); }
+    for (let k = 0; k < (G.lite ? 2 : 6); k++) { const a = k * (G.lite ? 3.1 : 1.05) + 0.9, r = 1.0 + (k % 2) * 0.45, y = 5.0 + (k % 3) * 0.4; round.sphere(1.15, Math.cos(a) * r, y, Math.sin(a) * r, lt[k % 3], 1, 0.88, 1, sg); }
+    if (!G.lite) round.sphere(1.0, 0.1, 6.0, -0.1, lt[0], 1, 0.9, 1, sg);
+  }
   const palm = new Builder();
   for (let k = 0; k < 5; k++) palm.cyl(0.2 - k * 0.015, 0.24 - k * 0.015, 1.5, k * 0.18, 0.75 + k * 1.45, 0, '#a1887f', 0, 0, -0.12, 6);
   const top = new THREE.Vector3(0.9, 7.35, 0);
@@ -1517,17 +1523,20 @@ export function updateWorld(dt, camPos, focus) {
   // day/night
   const t = G.dayT, ang = (t - 0.25) * Math.PI * 2;
   const sd = new THREE.Vector3(Math.cos(ang) * 0.6, Math.sin(ang), 0.45).normalize();
-  const day = smooth(-0.12, 0.25, sd.y), dusk = Math.exp(-Math.pow(sd.y / 0.18, 2));
+  const day = smooth(-0.12, 0.25, sd.y), dusk0 = Math.exp(-Math.pow(sd.y / 0.18, 2));
+  // v7.1 golden hour: sun 10-35 degrees up -> warm gold light, cool blue sky light, warm hazy horizon
+  const gold = sd.y > 0 ? Math.exp(-Math.pow((sd.y - 0.4) / 0.24, 2)) : 0, dusk = Math.max(dusk0, gold * 0.55);
   G.night = 1 - day;
   const lightDir = sd.y > 0 ? sd : new THREE.Vector3(-sd.x, -sd.y, sd.z);
   sun.position.copy(focus).addScaledVector(lightDir, 200); shadowTarget.position.copy(focus);
-  sun.intensity = sd.y > 0 ? 0.3 + 2.0 * day : 0.25;
-  sun.color.setRGB(1, lerp(0.88, 0.64, dusk), lerp(0.72, 0.4, dusk));
+  sun.intensity = sd.y > 0 ? 0.3 + 2.0 * day - gold * 0.1 : 0.25;
+  sun.color.setRGB(1, lerp(0.88, 0.64, dusk0), lerp(0.72, 0.4, dusk0)).lerp(tmpC.set(0xffa550), gold);
   if (sd.y <= 0) sun.color.setRGB(0.55, 0.65, 1);
-  hemi.intensity = 0.35 + 0.85 * day;
+  hemi.intensity = (0.35 + 0.85 * day) * (1 + gold * 0.12);
+  hemi.color.set(0xcfe6ff).lerp(tmpC.set(0x8db4f4), gold); hemi.groundColor.set(0x6b7a4a).lerp(tmpC.set(0x7a6a48), gold);
   const top = tmpC.setRGB(lerp(0.03, 0.3, day), lerp(0.05, 0.58, day), lerp(0.16, 0.88, day));
   sky.material.uniforms.top.value.copy(top);
-  const hor = new THREE.Color().setRGB(lerp(0.08, 0.8, day), lerp(0.1, 0.87, day), lerp(0.22, 0.93, day)).lerp(new THREE.Color(1, 0.72, 0.5), dusk * 0.6);
+  const hor = new THREE.Color().setRGB(lerp(0.08, 0.8, day), lerp(0.1, 0.87, day), lerp(0.22, 0.93, day)).lerp(new THREE.Color(1, 0.72, 0.5), dusk * 0.6).lerp(tmpC.set(1, 0.7, 0.42), gold * 0.55);
   sky.material.uniforms.hor.value.copy(hor);
   sky.material.uniforms.sunDir.value.copy(sd); sky.material.uniforms.uTime.value = G.time; sky.material.uniforms.dusk.value = dusk; sky.material.uniforms.nightK.value = G.night;
   windU.value = G.time;
@@ -1535,7 +1544,8 @@ export function updateWorld(dt, camPos, focus) {
   G.scene.fog.color.copy(hor);
   stars.material.opacity = smooth(0.45, 0.9, G.night);
   clouds.material.emissiveIntensity = 0.1 + 0.3 * day;
-  clouds.material.color.setRGB(lerp(0.25, 1, day), lerp(0.27, 1, day), lerp(0.4, 1, day)).lerp(new THREE.Color(1, 0.75, 0.6), dusk * 0.5);
+  clouds.material.color.setRGB(lerp(0.25, 1, day), lerp(0.27, 1, day), lerp(0.4, 1, day)).lerp(new THREE.Color(1, 0.75, 0.6), dusk * 0.5).lerp(tmpC.set(1, 0.84, 0.62), gold * 0.5);
+  clouds.material.emissive.setRGB(1, lerp(1, 0.78, gold), lerp(1, 0.5, gold));
   const lit = smooth(0.35, 0.7, G.night);
   mats.wallA.emissiveIntensity = lit * 0.95; mats.wallB.emissiveIntensity = lit * 0.95;
   mats.vcGlow.emissiveIntensity = lit * 0.5;
