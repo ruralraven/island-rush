@@ -171,6 +171,11 @@ export function updateChase(dt) {
   if (seen && G.wanted > 0) G.seenTimer = 0;
   if (close && G.wanted > 0) G.bustMeter = clamp(G.bustMeter + dt / 0.9, 0, 1);
   G.heliSees = !!(G.policeHeli && G.policeHeli.sees);
+  // v7.3: boats and the helicopter play the two-tone siren too while they chase (louder when closer)
+  let sa = 0;
+  for (const b of G.policeBoats) if (b.mode === 'chase') sa = Math.max(sa, clamp(1 - Math.hypot(b.pos.x - pp.x, b.pos.z - pp.z) / 160, 0, 1));
+  if (G.policeHeli && G.policeHeli.mode === 'chase') sa = Math.max(sa, clamp(1 - Math.hypot(G.policeHeli.pos.x - pp.x, G.policeHeli.pos.z - pp.z) / 200, 0, 1));
+  G.sirenAmt2 = G.wanted > 0 ? sa : 0;
 }
 export function clearChase() {
   for (const b of G.policeBoats) removeBoat(b);

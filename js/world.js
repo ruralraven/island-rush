@@ -344,8 +344,8 @@ function makeMaterials() {
     vc: new THREE.MeshLambertMaterial({ vertexColors: true }),
     car: G.lite ? new THREE.MeshLambertMaterial({ vertexColors: true }) : new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0x555555 }), // v7 shiny paint; envMap added by look7
     vcGlow: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffd590, emissiveIntensity: 0 }),
-    road: new THREE.MeshLambertMaterial({ map: road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    asphalt: new THREE.MeshLambertMaterial({ map: asphalt, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    road: new THREE.MeshPhongMaterial({ specular: 0x000000, shininess: 55, map: road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    asphalt: new THREE.MeshPhongMaterial({ specular: 0x000000, shininess: 55, map: asphalt, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     paint: new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
     wallA: wall(winLit[0]), wallB: wall(winLit[1], winB),
     lamp: new THREE.MeshBasicMaterial({ color: 0xfff2c0 }),
@@ -550,9 +550,9 @@ function buildSky(scene) {
   const geo = new THREE.SphereGeometry(1800, 32, 16);
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(0x3a8fe0) }, hor: { value: new THREE.Color(0xbfe6ff) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff3c4) }, uTime: { value: 0 }, dusk: { value: 0 }, nightK: { value: 0 } },
+    uniforms: { top: { value: new THREE.Color(0x3a8fe0) }, hor: { value: new THREE.Color(0xbfe6ff) }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunCol: { value: new THREE.Color(0xfff3c4) }, uTime: { value: 0 }, dusk: { value: 0 }, nightK: { value: 0 }, uRain: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; uniform float uTime; uniform float dusk; uniform float nightK; varying vec3 vP;
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sunDir; uniform vec3 sunCol; uniform float uTime; uniform float dusk; uniform float nightK; uniform float uRain; varying vec3 vP;
       float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hs(i), hs(i+vec2(1.0,0.0)), f.x), mix(hs(i+vec2(0.0,1.0)), hs(i+vec2(1.0,1.0)), f.x), f.y); }
       float fb(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a*ns(p); p *= 2.03; a *= 0.5; } return v; }
@@ -565,10 +565,10 @@ function buildSky(scene) {
       // drifting cloud layer
       if (vP.y > 0.015) {
         vec2 uv = vP.xz / (vP.y + 0.1) * 1.4 + vec2(uTime * 0.006, uTime * 0.003);
-        float n = fb(uv); float cov = smoothstep(0.52, 0.8, n) * smoothstep(0.015, 0.16, vP.y);
+        float n = fb(uv); float cov = smoothstep(0.52 - 0.34 * uRain, 0.8 - 0.28 * uRain, n) * smoothstep(0.015, 0.16, vP.y);
         vec3 cc = mix(vec3(1.0), vec3(1.0, 0.68, 0.5), dusk) * mix(1.0, 0.2, nightK) + sunCol * pow(s, 5.0) * 0.5;
-        cc *= 0.82 + 0.18 * smoothstep(0.55, 0.9, n);
-        c = mix(c, cc, cov * 0.8);
+        cc *= 0.82 + 0.18 * smoothstep(0.55, 0.9, n); cc *= 1.0 - 0.5 * uRain;
+        c = mix(c, cc, cov * (0.8 + 0.2 * uRain));
       }
       gl_FragColor = vec4(c,1.0); }`,
   });
@@ -1515,7 +1515,7 @@ export function worldToMap(x, z) { return [(x - X0) * mapCanvas.sx, (z - Z0) * m
 
 // ---------- Per-frame world updates ----------
 let lastPhase = -1;
-const tmpC = new THREE.Color();
+const tmpC = new THREE.Color(), RAIN_TOP = new THREE.Color(); let fogN0 = 140, fogF0 = 640;
 export function updateWorld(dt, camPos, focus) {
   water.material.userData.time.value = G.time;
   water.position.set(Math.round(camPos.x / 20) * 20, 0, Math.round(camPos.z / 20) * 20);
@@ -1523,10 +1523,11 @@ export function updateWorld(dt, camPos, focus) {
   clouds.position.x = (G.time * 2) % 400 - 200 + camPos.x * 0.6; clouds.position.z = camPos.z * 0.6;
   // day/night
   const t = G.dayT, ang = (t - 0.25) * Math.PI * 2;
-  const sd = new THREE.Vector3(Math.cos(ang) * 0.6, Math.sin(ang), 0.45).normalize();
+  const rn = G.rain || 0;
+  const sd = new THREE.Vector3(Math.cos(ang) * 0.6, Math.sin(ang) * (1 - 0.4 * rn), 0.45).normalize(); // v7.3: lower sun in the rain
   const day = smooth(-0.12, 0.25, sd.y), dusk0 = Math.exp(-Math.pow(sd.y / 0.18, 2));
   // v7.1 golden hour: sun 10-35 degrees up -> warm gold light, cool blue sky light, warm hazy horizon
-  const gold = sd.y > 0 ? Math.exp(-Math.pow((sd.y - 0.4) / 0.24, 2)) : 0, dusk = Math.max(dusk0, gold * 0.55);
+  const gold = sd.y > 0 ? Math.exp(-Math.pow((sd.y - 0.4) / 0.24, 2)) * (1 - rn) : 0, dusk = Math.max(dusk0, gold * 0.55);
   G.night = 1 - day;
   G.sunDir = sd; G.gold = gold;
   const lightDir = sd.y > 0 ? sd : new THREE.Vector3(-sd.x, -sd.y, sd.z);
@@ -1534,20 +1535,24 @@ export function updateWorld(dt, camPos, focus) {
   sun.intensity = sd.y > 0 ? 0.3 + 2.0 * day - gold * 0.1 : 0.25;
   sun.color.setRGB(1, lerp(0.88, 0.64, dusk0), lerp(0.72, 0.4, dusk0)).lerp(tmpC.set(0xffa550), gold);
   if (sd.y <= 0) sun.color.setRGB(0.55, 0.65, 1);
-  hemi.intensity = (0.35 + 0.85 * day) * (1 + gold * 0.32);
+  hemi.intensity = (0.35 + 0.85 * day) * (1 + gold * 0.32) * (1 - 0.2 * rn);
+  sun.intensity *= 1 - 0.62 * rn;
   hemi.color.set(0xcfe6ff).lerp(tmpC.set(0xa6c4f0), gold); hemi.groundColor.set(0x6b7a4a).lerp(tmpC.set(0x7a6a48), gold);
   const top = tmpC.setRGB(lerp(0.03, 0.3, day), lerp(0.05, 0.58, day), lerp(0.16, 0.88, day));
-  sky.material.uniforms.top.value.copy(top);
+  sky.material.uniforms.top.value.copy(top); if (rn) sky.material.uniforms.top.value.lerp(RAIN_TOP.copy(top).multiplyScalar(0.5).add(tmpC.setRGB(0.12, 0.14, 0.17)), rn);
   const hor = new THREE.Color().setRGB(lerp(0.08, 0.8, day), lerp(0.1, 0.87, day), lerp(0.22, 0.93, day)).lerp(new THREE.Color(1, 0.72, 0.5), dusk * 0.6).lerp(tmpC.set(1, 0.7, 0.42), gold * 0.55);
-  sky.material.uniforms.hor.value.copy(hor);
-  sky.material.uniforms.sunDir.value.copy(sd); sky.material.uniforms.uTime.value = G.time; sky.material.uniforms.dusk.value = dusk; sky.material.uniforms.nightK.value = G.night;
+  if (rn) hor.lerp(tmpC.setRGB(0.5, 0.54, 0.58).multiplyScalar(0.55 + 0.45 * day), rn * 0.85);
+  sky.material.uniforms.hor.value.copy(hor); sky.material.uniforms.uRain.value = rn;
+  sky.material.uniforms.sunDir.value.copy(sd); sky.material.uniforms.uTime.value = G.time; sky.material.uniforms.dusk.value = dusk * (1 - 0.8 * rn); sky.material.uniforms.nightK.value = G.night;
   windU.value = G.time;
-  sky.material.uniforms.sunCol.value.setRGB(1, lerp(0.95, 0.7, dusk), lerp(0.8, 0.5, dusk)).multiplyScalar(sd.y > -0.05 ? 1 : 0);
+  sky.material.uniforms.sunCol.value.setRGB(1, lerp(0.95, 0.7, dusk), lerp(0.8, 0.5, dusk)).multiplyScalar(sd.y > -0.05 ? 1 - 0.85 * rn : 0);
   G.scene.fog.color.copy(hor);
+  { const fg = G.scene.fog; if (rn === 0) { fogN0 = fg.near; fogF0 = fg.far; } else { fg.near = fogN0 * (1 - 0.45 * rn); fg.far = fogF0 * (1 - 0.4 * rn); } }
   stars.material.opacity = smooth(0.45, 0.9, G.night);
-  clouds.material.emissiveIntensity = 0.1 + 0.3 * day;
+  clouds.material.emissiveIntensity = (0.1 + 0.3 * day) * (1 - 0.7 * rn);
   clouds.material.color.setRGB(lerp(0.25, 1, day), lerp(0.27, 1, day), lerp(0.4, 1, day)).lerp(new THREE.Color(1, 0.75, 0.6), dusk * 0.5).lerp(tmpC.set(1, 0.84, 0.62), gold * 0.5);
   clouds.material.emissive.setRGB(1, lerp(1, 0.78, gold), lerp(1, 0.5, gold));
+  if (rn) clouds.material.color.multiplyScalar(1 - 0.5 * rn);
   const lit = smooth(0.35, 0.7, G.night);
   mats.wallA.emissiveIntensity = lit * 0.95; mats.wallB.emissiveIntensity = lit * 0.95;
   mats.vcGlow.emissiveIntensity = lit * 0.5;

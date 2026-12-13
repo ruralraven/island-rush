@@ -1,5 +1,7 @@
 import { G } from './state.js';
 // All sounds are made with WebAudio. No sound files needed.
+export const astats = { nodes: 0, horns: 0, sirenGain: 0, hornGain: 0, state: 'none' };
+let hornN = null;
 let ctx = null, master = null, engine = null, rotor = null, siren = null, noiseBuf = null, wind = null;
 export function initAudio() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -26,18 +28,32 @@ export function initAudio() {
   const so = ctx.createOscillator(); so.type = 'triangle'; so.frequency.value = 700;
   const sg = ctx.createGain(); sg.gain.value = 0; so.connect(sg); sg.connect(master); so.start();
   siren = { so, sg };
+  // friendly horn: two soft triangle tones (a third apart) with a tiny wobble; bikes get a higher double beep
+  const h1 = ctx.createOscillator(), h2 = ctx.createOscillator(); h1.type = 'triangle'; h2.type = 'sine';
+  const hf = ctx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 1800;
+  const hg = ctx.createGain(); hg.gain.value = 0; h1.connect(hf); h2.connect(hf); hf.connect(hg); hg.connect(master); h1.start(); h2.start();
+  hornN = { h1, h2, hg, on: false }; astats.nodes += 12; astats.state = ctx.state;
   // wind/waves ambience
   const ws = ctx.createBufferSource(); ws.buffer = noiseBuf; ws.loop = true;
   const wf = ctx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 400;
   const wg = ctx.createGain(); wg.gain.value = 0.03; ws.connect(wf); wf.connect(wg); wg.connect(master); ws.start();
   wind = { wg, wf };
 }
+export function audioUnlocked() { return !!ctx && ctx.state === 'running'; }
 export function setMuted(m) { G.muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : 0.55, ctx.currentTime, 0.05); }
 export function updateAudio(state) {
   if (!ctx) return;
   const t = ctx.currentTime;
   const run = !G.paused;
-  const { kind, speed = 0, throttle = 0, rotorSpin = 0, sirenAmt = 0, height = 0 } = state;
+  const { kind, speed = 0, throttle = 0, rotorSpin = 0, sirenAmt = 0, height = 0, horn = false } = state;
+  astats.state = ctx.state;
+  // horn (cars and motorcycles): held key or button keeps it sounding, volume is capped
+  const hornOn = run && horn && (kind === 'car' || kind === 'bike');
+  if (hornOn && !hornN.on) astats.horns++;
+  hornN.on = hornOn;
+  const bike = kind === 'bike', pulse = bike ? (Math.floor(G.time * 6) % 2 ? 1 : 0.25) : 1;
+  hornN.h1.frequency.setTargetAtTime(bike ? 740 : 392, t, 0.01); hornN.h2.frequency.setTargetAtTime(bike ? 932 : 494, t, 0.01);
+  hornN.hg.gain.setTargetAtTime(hornOn ? 0.11 * pulse : 0, t, 0.015); astats.hornGain = hornOn ? 0.11 * pulse : 0;
   const eng = run && (kind === 'car' || kind === 'bike' || kind === 'boat');
   const base = kind === 'bike' ? 70 : kind === 'boat' ? 45 : 50;
   engine.o1.frequency.setTargetAtTime(base + speed * (kind === 'bike' ? 5 : 3.2) + throttle * 15, t, 0.08);
@@ -49,11 +65,12 @@ export function updateAudio(state) {
   rotor.lfo.frequency.setTargetAtTime(6 + rotorSpin * 10, t, 0.2);
   const ph = Math.floor(G.time * 2.2) % 2;
   siren.so.frequency.setTargetAtTime(ph ? 620 : 880, t, 0.03);
-  siren.sg.gain.setTargetAtTime(run ? sirenAmt * 0.05 : 0, t, 0.1);
+  siren.sg.gain.setTargetAtTime(run ? Math.min(1, sirenAmt) * 0.07 : 0, t, 0.1); astats.sirenGain = run ? Math.min(1, sirenAmt) * 0.07 : 0; // louder when closer
   wind.wg.gain.setTargetAtTime(run ? 0.02 + Math.min(0.06, height * 0.0006 + speed * 0.0008) : 0, t, 0.3);
 }
 function tone(freq, dur, type = 'sine', vol = 0.2, slide = 0, delay = 0) {
   if (!ctx || G.muted) return;
+  astats.nodes += 2;
   const t = ctx.currentTime + delay;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);

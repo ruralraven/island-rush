@@ -146,7 +146,7 @@ function newOrder() {
   const j = G.job, items = ITEMS[j.id];
   j.order = { want: (Math.random() * 4) | 0, t: 10 };
   panel.innerHTML = '';
-  items.forEach(([e, n], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.style.cssText = 'position:static;width:auto;height:auto;padding:8px 12px;font-size:22px;pointer-events:auto'; b.innerHTML = `${e}<br><small style="font-size:11px">${i + 1} ${n}</small>`; b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); answer(i); }); b.addEventListener('touchstart', ev => { ev.preventDefault(); ev.stopPropagation(); answer(i); }, { passive: false }); panel.appendChild(b); });
+  items.forEach(([e, n], i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tb'; b.style.cssText = 'position:static;width:auto;height:auto;padding:8px 12px;min-width:64px;min-height:64px;font-size:24px;pointer-events:auto'; b.innerHTML = `${e}<br><small style="font-size:13px">${i + 1} ${n}</small>`; b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); answer(i); }); b.addEventListener('touchstart', ev => { ev.preventDefault(); ev.stopPropagation(); answer(i); }, { passive: false }); panel.appendChild(b); });
   panel.style.display = 'flex';
   // customer or paper in front of the counter
   const mk = j.mk, r = rooms[mk.room];

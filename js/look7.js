@@ -81,6 +81,7 @@ function buildGlass(scene) {
     const c = glassB.col; for (let i = 0; i < c.length; i++) c[i] = (G.lite ? 0.5 : 0.82) + c[i] * 0.18;
     const mesh = new THREE.Mesh(glassB.build(), glassMat); mesh.castShadow = !G.lite; mesh.receiveShadow = true; scene.add(mesh);
   }
+  if (!G.lite) for (const k of ['road', 'asphalt']) if (m[k]) { m[k].envMap = cubeRT.texture; m[k].combine = THREE.MixOperation; m[k].reflectivity = 0; m[k].needsUpdate = true; } // wet roads mirror the sky (desktop)
   if (m.car) { m.car.envMap = cubeRT.texture; m.car.combine = THREE.MixOperation; m.car.reflectivity = 0.22; m.car.needsUpdate = true; }
 }
 

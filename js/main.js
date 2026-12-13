@@ -8,9 +8,11 @@ import { initPaint, updatePaint, setEquipped, blaster, decalCount, modelDecalCou
 import { initDetail, updateDetail } from './detail.js';
 import { initEffects, updateEffects } from './effects.js';
 import { initDetail6, updateDetail6 } from './detail6.js';
+import { initWeather, updateWeather } from './weather.js';
 import { initDetail72, updateDetail72 } from './detail72.js';
 import { initLook7, updateLook7, grassCount, grassAt } from './look7.js';
 import { initAttractions, updateAttractions, attractionPrompt, attractionUse, isRiding } from './attractions.js';
+import { initArcade } from './arcade.js';
 import { initDealer, updateDealer, openDealer, owned, isOpen as dealerOpen, renderDealer } from './dealer.js';
 import { spawnTraffic, spawnPeds, spawnPolice, updateNPCs, commitOffense, clearWanted, resetCopsAway, setToast, whoSaw } from './npcs.js';
 import { initMissions, updateMissions, onLand, endMission, starCount } from './missions.js';
@@ -48,6 +50,9 @@ function resize() {
   $('rotate').classList.toggle('hidden', !portrait || rotateDismissed || !G.started);
 }
 let rotateDismissed = false;
+// v7.3: the sideways hint never sits on top of a menu, and goes away by itself after a few seconds of play
+let rotateT = 0;
+setInterval(() => { document.body.classList.toggle('paused', !!G.paused); if (!G.started) return; if (G.paused) { $('rotate').classList.add('hidden'); return; } rotateT += 0.25; if (rotateT > 7) rotateDismissed = true; $('rotate').classList.toggle('hidden', !(window.innerHeight > window.innerWidth && G.isTouch) || rotateDismissed); }, 250);
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
 
@@ -89,8 +94,8 @@ const steps = [
     icons.push({ x: POI.scooter.x, z: POI.scooter.z, icon: '🛵', label: 'Free scooter' }); if (POI.dirtbike) icons.push({ x: POI.dirtbike.x, z: POI.dirtbike.z, icon: '🏍️', label: 'Free dirt bike' }); for (const p of parked) G.vehicles.push(new Vehicle(p.kind, p.x, p.z, p.yaw, { y: p.y, events })); }],
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
-  ['Opening the doors…', () => { initInteriors(scene); initJobs(scene); initChase(scene, events); }],
-  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); initDetail72(scene); }],
+  ['Opening the doors…', () => { initInteriors(scene); G.clearKeys = clearKeys; initArcade(); initJobs(scene); initChase(scene, events); }],
+  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); initDetail72(scene); initWeather(scene); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -313,7 +318,7 @@ function step(dt) {
     else if (p.inVehicle) p.exit();
     else if (near) { p.enter(near); if (near.type === 'heli' && !G.save.heliTip) { G.save.heliTip = true; ui.big('🚁 Sky Hopper', G.isTouch ? 'Hold Up to fly. Stick tilts and turns.' : 'Hold Space to go up. C goes down. W S tilt, A D turn.'); } }
   }
-  if (input.horn && p.inVehicle && !G.hornHeld) sfx.horn();
+  if (input.horn && p.inVehicle && !G.hornHeld && p.vehicle && p.vehicle.type !== 'car' && p.vehicle.type !== 'bike') sfx.horn(); // boats and others keep the short beep
   G.hornHeld = input.horn;
   // player and their vehicle
   if (p.inVehicle) {
@@ -345,7 +350,7 @@ function step(dt) {
   updateMissions(dt);
   if (G.bustMeter >= 1) { busted(); return; }
   updateCamera(dt);
-  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos); updateDetail72(dt, p.pos, camera);
+  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos); updateDetail72(dt, p.pos, camera); updateWeather(dt, camera.position);
   // prompts
   const ap = interiorPrompt() || jobPrompt() || attractionPrompt();
   if (ap) ui.prompt(ap);
@@ -354,13 +359,14 @@ function step(dt) {
   updateTouchButtons(near);
   updateHud(dt, cam.yaw);
   const v = p.inVehicle ? p.vehicle : null;
-  updateAudio({ kind: v ? v.type : 'foot', speed: v ? v.speed : 0, throttle: v ? Math.abs(inp.y) : 0, rotorSpin: v && v.type === 'heli' ? v.spin : 0, sirenAmt: G.sirenAmt || 0, height: v && v.type === 'heli' ? v.pos.y : 0 });
+  updateAudio({ kind: v ? v.type : 'foot', speed: v ? v.speed : 0, throttle: v ? Math.abs(inp.y) : 0, rotorSpin: v && v.type === 'heli' ? v.spin : 0, sirenAmt: Math.max(G.sirenAmt || 0, G.sirenAmt2 || 0), horn: !!(input.horn && p.inVehicle),  height: v && v.type === 'heli' ? v.pos.y : 0 });
   if (frame % 120 === 0) saveGame();
 }
 let lastTouchMode = '';
 function updateTouchButtons(near) {
-  if (!G.isTouch) return;
   const p = G.player, v = p.inVehicle ? p.vehicle : null;
+  const showHonk = !!v && v.type !== 'heli'; if (showHonk === !$('b-honk').classList.contains('hidden')) { /* same */ } else $('b-honk').classList.toggle('hidden', !showHonk);
+  if (!G.isTouch) return;
   const mode = v ? v.type : p.mode;
   const key = mode + (near ? 'n' : '') + (v ? 'v' : '') + (blaster.on ? 'b' : '') + (G.attrLabel || '');
   if (key === lastTouchMode) return; lastTouchMode = key;
@@ -425,6 +431,8 @@ function updateCamera(dt) {
 }
 
 // test hooks for automatic checks
+import { astats as _astats, audioUnlocked as _au } from './audio.js';
+window.__audio = { astats: _astats, unlocked: _au };
 window.IR = { openDealer, setEquipped, blaster, G, cam, events, unstick, busted, spawnFromGarage, startGame, nearestFreeVehicle, commitOffense, whoSaw };
 import { markers as _markers, endMission as _endMission } from './missions.js';
 import { ramps as _ramps, starSpots as _starSpots } from './world.js';

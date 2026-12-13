@@ -25,6 +25,7 @@
       <div class="chip" id="money">$<span id="money-n">0</span></div>
       <div id="money-pop" class="hidden"></div>
       <div id="wanted"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
+      <div class="chip small" id="wx-chip" title="Weather">☀️</div>
       <div class="chip small" id="star-chip">🌟 <span id="star-n">0/0</span></div>
       <div id="hide-meter" class="meter hidden"><div class="meter-label">Hide! Stay out of sight to lose a star</div><div class="bar"><div class="fill" id="hide-fill"></div></div></div>
       <div id="bust-meter" class="meter hidden"><div class="meter-label">The police are catching you! Move!</div><div class="bar"><div class="fill bust" id="bust-fill"></div></div></div>
@@ -33,6 +34,7 @@
     <div id="hud-right">
       <canvas id="minimap" width="200" height="200"></canvas>
       <div id="hud-btns">
+        <button type="button" class="round hidden" id="b-honk" title="Honk (H)">📣</button>
         <button type="button" class="round" id="b-map" title="Map (M)">🗺️</button>
         <button type="button" class="round" id="b-day" title="Day or night">🌙</button>
         <button type="button" class="round" id="b-mute" title="Sound (N)">🔊</button>
@@ -81,7 +83,7 @@
         <button type="button" class="btn ghost" id="b-garage-t">Garage</button>
       </div>
       <p class="a2hs" id="a2hs">On iPhone: open this in Safari, tap Share, then "Add to Home Screen" to play it like an app. Turn your phone sideways.</p>
-      <p class="ver">v7.2</p>
+      <p class="ver">v7.3</p>
     </div>
   </div>
 
@@ -163,6 +165,15 @@
     </div>
   </div>
 
+  <div id="arcade" class="screen hidden">
+    <div class="ar-wrap">
+      <div class="ar-top"><span id="ar-title" class="ar-title"></span><span id="ar-money" class="ar-money"></span></div>
+      <canvas id="ar-cv" width="360" height="360"></canvas>
+      <div id="ar-info" class="ar-info"></div>
+      <div class="ar-actions"><button type="button" class="btn buy" id="ar-start">Play · $5</button><button type="button" class="btn" id="ar-quit" style="background:#546e7a">Leave</button></div>
+    </div>
+  </div>
+
   <div id="dealer" class="screen hidden">
     <div class="dl-wrap">
       <div class="dl-left">
@@ -194,6 +205,7 @@
           <b>Map key</b>
           <span>💼 Jobs: 📦 Delivery · 🎣 Fishing · 🏗️ Construction · 🧾 Shop Clerk · 💼 Office · 🚕 Taxi</span>
           <span>🚪 🏪 👮 Walk-in buildings (skyscraper lobbies, shops, Gas &amp; Go, Police)</span>
+          <span>🕹️ The Arcade (walk in and play games for $5) · 🌧️ Rain makes roads slippery</span>
           <span>🏍️ 🛵 Free motorcycles to find</span>
           <span>💰 Robbery spots · 🍕🏁🚁🚤 Missions</span>
           <span>🔵 Police car · 🚤 Police boat · 🚁 Police helicopter</span>

@@ -211,3 +211,50 @@ body.touch #hud-btns { position: fixed; right: calc(70px + env(safe-area-inset-r
 /* v7.2 sun glow (desktop): a soft warm bloom around the sun */
 #sunglow { position: absolute; width: 90vmin; height: 90vmin; margin: -45vmin 0 0 -45vmin; border-radius: 50%; pointer-events: none; opacity: 0; mix-blend-mode: screen;
   background: radial-gradient(circle, rgba(255,226,160,.85) 0%, rgba(255,190,110,.42) 14%, rgba(255,160,80,.16) 38%, rgba(255,150,70,0) 68%); }
+
+/* v7.3 */
+body.touch #t-horn { display: none; }
+#b-honk { background: linear-gradient(180deg,#ffee58,#f9a825); font-size: 22px; }
+#wx-chip { padding: 2px 10px; font-size: 18px; }
+#arcade { z-index: 30; background: radial-gradient(circle at 50% 30%, #3b1b7a, #0a0f2e 80%); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ar-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 96vw; max-height: 100%; padding: 8px; }
+.ar-top { display: flex; justify-content: space-between; width: min(92vw, 56vh, 440px); font-weight: 800; }
+.ar-title { font-size: 22px; color: #ff80ff; text-shadow: 0 0 8px #ff40ff; } .ar-money { font-size: 22px; color: #76ff03; }
+#ar-cv { width: min(92vw, 56vh, 440px); aspect-ratio: 1; border-radius: 18px; border: 4px solid #ff4fd8; box-shadow: 0 0 18px #ff4fd8aa, inset 0 0 10px #000; touch-action: none; background: #0d1b4a; }
+.ar-info { color: #fff; text-align: center; font-size: 14px; font-weight: 700; max-width: min(92vw, 480px); min-height: 40px; } .ar-sub { color: #b3e5fc; font-size: 13px; margin-top: 3px; }
+.ar-big { font-size: 22px; color: #ffee58; } .ar-warn { color: #ffab91; font-size: 15px; }
+.ar-actions { display: flex; gap: 6px; } .ar-actions .btn { min-height: 48px; } #ar-start.poor { background: #607d8b; box-shadow: 0 4px 0 #37474f; color: #fff; }
+@media (max-height: 500px) { .ar-wrap { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: center; } #ar-cv, .ar-top { width: min(70vh, 300px); } .ar-info { max-width: 40vw; } }
+
+/* v7.3 phone layout: big enough taps (44px+), nothing under the joystick, banners stay on screen */
+#big { width: max-content; max-width: 92vw; }
+#big-a { white-space: normal; overflow-wrap: anywhere; } 
+@media (max-width: 520px) {
+  #big-a { font-size: clamp(24px, 8.5vw, 40px); } #big-b { font-size: clamp(14px, 4.4vw, 20px); }
+  #toast { max-width: 88vw; }
+}
+@media (max-width: 520px) and (min-height: 501px) {
+  .round { width: 46px; height: 46px; font-size: 20px; }
+  body.touch #hud-btns { right: calc(88px + env(safe-area-inset-right)); bottom: calc(216px + env(safe-area-inset-bottom)); gap: 6px; }
+  #joy-base { width: 140px; height: 140px; }
+  #t-splat { right: 120px; bottom: 96px; }
+  #t-equip { right: 8px; bottom: 196px; width: 56px; height: 56px; }
+  #banner { top: calc(158px + env(safe-area-inset-top)); max-width: 92vw; }
+  #jobhud { top: calc(160px + env(safe-area-inset-top)) !important; max-width: 92vw !important; }
+  #jobpanel { top: calc(206px + env(safe-area-inset-top)) !important; }
+  #rotate { max-width: 86vw; top: 56%; }
+  #big { top: 40%; }
+  #prompt { bottom: calc(276px + env(safe-area-inset-bottom)); max-width: 90vw; }
+  #veh-chip { bottom: calc(276px + env(safe-area-inset-bottom)); }
+}
+body.paused #jobhud, body.paused #jobpanel { display: none !important; }
+@media (max-height: 500px) {
+  .round { width: 44px; height: 44px; font-size: 19px; }
+  #jobpanel { top: calc(env(safe-area-inset-top) + 92px) !important; }
+  #big { top: 166px; left: 12px; transform: none; animation: none; width: 68vw; max-width: 68vw; }
+  #big-a { font-size: 26px; } #big-b { font-size: 14px; }
+  #pause .panel.center { flex-direction: row; gap: 0; flex-wrap: wrap; justify-content: center; align-items: center; max-width: 94vw; padding: 8px 12px; }
+  #pause h2 { width: 100%; margin: 0 0 2px; font-size: 20px; } #pause .btn { margin: 3px; padding: 8px 16px; font-size: 16px; min-height: 44px; } #pause .big-btn { font-size: 18px; padding: 8px 22px; } #pause .stats { width: 100%; font-size: 12px; }
+  body.touch #hud-btns { bottom: calc(176px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 520px) and (min-height: 501px) { #big { top: 50%; } }

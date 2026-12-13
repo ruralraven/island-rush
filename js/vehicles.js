@@ -30,6 +30,7 @@ export class Vehicle {
     this.onGround = true; this.pitch = this.roll = 0; this.spin = 0;
     this.sync();
   }
+  get wetGrip() { return 1 - 0.42 * (G.rain || 0); } // 1 when dry, about 0.58 in full rain
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
   get fwdSpeed() { return this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw); }
   update(dt, c) {
@@ -61,11 +62,11 @@ export class Vehicle {
     vf = this.vel.x * fx + this.vel.z * fz; let vr = this.vel.x * rx + this.vel.z * rz;
     if (this.onGround) {
       if (c.throttle > 0) { if (vf < -0.5) vf += 30 * c.throttle * dt; else if (vf < max) vf += acc * c.throttle * dt * (1 - 0.5 * vf / max); }
-      else if (c.throttle < 0) { if (vf > 0.5) vf += c.throttle * 32 * dt; else if (vf > -13) vf += c.throttle * acc * 0.6 * dt; }
+      else if (c.throttle < 0) { if (vf > 0.5) vf += c.throttle * 32 * (1 - 0.4 * (G.rain || 0)) * dt; else if (vf > -13) vf += c.throttle * acc * 0.6 * dt; }
       else { vf *= Math.exp(-0.35 * dt); vf -= Math.sign(vf) * Math.min(Math.abs(vf), 1.5 * dt); }
       if (vf > max) vf = lerp(vf, max, 1 - Math.exp(-2 * dt));
-      if (c.handbrake) vf *= Math.exp(-1.1 * dt);
-      const grip = s.grip * (c.handbrake ? 0.22 : 1);
+      if (c.handbrake) vf *= Math.exp(-1.1 * (1 - 0.4 * (G.rain || 0)) * dt);
+      const grip = s.grip * (c.handbrake ? 0.22 : 1) * this.wetGrip; // v7.3: slippery in the rain
       vr *= Math.exp(-grip * dt);
       this.drift = Math.abs(vr) > 4;
     }

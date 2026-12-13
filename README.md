@@ -23,7 +23,7 @@ A free-roam island game. You can walk, drive, sail and fly around Sunny Isle. It
 - Pause: P or Esc
 - Garage: G
 - Unstick: R
-- Horn: H
+- Horn: H (cars and motorcycles; the round 📣 button does the same and only shows while you drive)
 - Day or night: L
 - Mute: N
 - Take out or put away the Paint Splat Blaster: B
@@ -33,6 +33,12 @@ A free-roam island game. You can walk, drive, sail and fly around Sunny Isle. It
 **Phone:** Use the left joystick to move, drag the screen to look around, and use the buttons on the right. The 🎨 button takes out the blaster and **Splat** shoots. Hold the phone sideways. You can add the game to your Home Screen.
 
 Your progress saves in your browser. It is made with [Three.js](https://threejs.org) (MIT), which is included in `vendor/`.
+
+## What's new in v7.3: horns, sirens, the Neon Arcade and rain
+- **Horns and sirens:** every car and motorcycle has a friendly horn. Press **H**, or tap the round **📣 Honk** button, which only shows while you are driving. While the police chase you, a two-tone siren plays for police cars, boats and the helicopter. It gets louder as they get closer and stops when the chase ends. Sound starts after your first tap or click, and the volume is capped. Mute with **N** or the 🔊 button; the choice is saved. (**M** is still the map.)
+- **Neon Arcade:** a walk-in arcade with a glowing neon "ARCADE" sign on a street near the plaza. Go in with **E** (or tap). Inside there are cabinets, a prize counter, carpet, air hockey and a claw machine. Two cabinets have games: **Mole Pop** (tap the moles, or use Q W E / A S D / Z X C) and **Coin Catch** (drag or use ← → / A D to catch coins and dodge socks). Each play costs $5, lasts 30 seconds and saves your best score. A good score wins a cash prize: $8, $15 or $30. Esc or **Leave** exits a game. The arcade is on the map key 🕹️.
+- **Rain:** light rain starts and stops by itself every few minutes, with a smooth fade. The sky gets darker and cloudier, the sun is lower, roads get wet and shiny with puddles, and cars and motorcycles slide more and brake more slowly. A small weather icon in the HUD shows ☀️, 🌦️ or 🌧️. Phones draw about a third of the rain drops.
+- **Phone layout fixes:** the Splat button no longer overlaps the joystick; the map, day, sound and pause buttons are at least 44px; the Welcome and job banners fit on screen; the shop clerk panel no longer covers the stars and its item labels are bigger; the "Turn your phone sideways" hint no longer covers the pause menu and goes away by itself.
 
 ## What's new in v7.2: more detail
 - **Brighter shade:** grass in shadow is lit by the sky light, so lawns stay lush. Phone glass has a deeper blue with a cheap sky-gradient reflection.

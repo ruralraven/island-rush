@@ -6,6 +6,7 @@ import { POI, skyscrapers, lots, ground, terrainH, addCollider, icons, TOWN_Y } 
 import { Builder, emojiSprite } from './util.js';
 import { makePerson, animatePerson } from './models.js';
 import { sfx } from './audio.js';
+import { openArcade, GAMES, arcadeBest, COST } from './arcade.js';
 
 export const doors = [];   // outdoor doors
 export const rooms = {};   // id -> room
@@ -71,6 +72,16 @@ export function initInteriors(sc) {
     if (i === 0) { r.spots.push({ type: 'job', job: 'clerk', x: r.cx - 2, z: r.cz - 4.6 }); r.clerk = true; }
     i++;
   }
+  // v7.3: the neon arcade, on the next free shop front near the plaza
+  for (let c = 0; c < cands.length; c++) {
+    const l = cands[c], f = frontOf(l), dx = (l.x0 + l.x1) / 2, dz = f.z + f.dir * 1.7;
+    if (doors.some(o => Math.hypot(o.x - dx, o.z - dz) < 14)) continue;
+    const r = roomDef('arcade', 'arcade', 'Neon Arcade', 22, 14, k++);
+    r.spots.push({ type: 'game', game: 'moles', x: r.cx - 8, z: r.cz - 7 + 2.6, label: `🕹️ Play ${GAMES.moles.name} ($${COST})` });
+    r.spots.push({ type: 'game', game: 'coins', x: r.cx - 5, z: r.cz - 7 + 2.6, label: `🕹️ Play ${GAMES.coins.name} ($${COST})` });
+    r.spots.push({ type: 'prize', x: r.cx + 6.5, z: r.cz - 7 + 4, label: '🏆 Prize counter: high scores' });
+    addDoor(r, dx, f.z, f.dir); break;
+  }
   // door visuals and map icons
   const db = new Builder(), dg = new Builder();
   for (const d of doors) {
@@ -79,8 +90,21 @@ export function initInteriors(sc) {
       db.box(2.4, 3.1, 0.2, d.x, y + 1.55, z, '#5d4037'); dg.box(1.9, 2.7, 0.24, d.x, y + 1.4, z, '#9ad8ff');
       db.box(0.08, 2.6, 0.26, d.x, y + 1.4, z, '#5d4037'); db.box(3, 0.25, 1.2, d.x, y + 3.3, z + d.dir * 0.5, '#37474f');
     }
-    if (!d.noMesh) { const sp = emojiSprite('🚪', 1.8, '#00000066'); sp.position.set(d.x, d.y + 3.9, d.face + d.dir * 1.2); scene.add(sp); d.sprite = sp; }
-    if (d.room.kind !== 'lobby') icons.push({ x: d.x, z: d.z, icon: d.room.kind === 'police' ? '👮' : '🏪', label: d.name + ' (walk in)' });
+    if (!d.noMesh) { const sp = emojiSprite(d.room.kind === 'arcade' ? '🕹️' : '🚪', 1.8, '#00000066'); sp.position.set(d.x, d.y + 3.9, d.face + d.dir * 1.2); scene.add(sp); d.sprite = sp; }
+    if (d.room.kind !== 'lobby') icons.push({ x: d.x, z: d.z, icon: d.room.kind === 'police' ? '👮' : d.room.kind === 'arcade' ? '🕹️' : '🏪', label: d.name + ' (walk in)' });
+  }
+  for (const d of doors) if (d.room.kind === 'arcade') {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 140; const c2 = cv.getContext('2d');
+    c2.fillStyle = '#12062e'; c2.fillRect(0, 0, 512, 140);
+    c2.strokeStyle = '#27e6ff'; c2.lineWidth = 7; c2.shadowColor = '#27e6ff'; c2.shadowBlur = 16; c2.strokeRect(10, 10, 492, 120);
+    c2.font = '900 84px system-ui, Arial, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+    c2.shadowColor = '#ff2fd0'; c2.shadowBlur = 24; c2.fillStyle = '#ff7df0'; c2.fillText('ARCADE', 256, 74); c2.fillText('ARCADE', 256, 74);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sm = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, fog: false });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.75), sm); sign.position.set(d.x, d.y + 5.1, d.face + d.dir * 0.3); if (d.dir < 0) sign.rotation.y = Math.PI;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(6.8, 2.1, 0.3), new THREE.MeshBasicMaterial({ color: 0x1a0b3a })); back.position.set(d.x, d.y + 5.1, d.face + d.dir * 0.12);
+    scene.add(sign, back); d.signMat = sm;
+    const pl = new THREE.PointLight(0xff4fd8, 0, 14); pl.position.set(d.x, d.y + 4.2, d.face + d.dir * 2.2); scene.add(pl); d.glow = pl;
   }
   const dm = new THREE.Mesh(db.build(), mat), dgm = new THREE.Mesh(dg.build(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x335566, emissiveIntensity: 0.5 }));
   scene.add(dm, dgm);
@@ -90,11 +114,11 @@ export function initInteriors(sc) {
 function buildRoom(r) {
   const b = new Builder(), gl = new Builder(), g = new THREE.Group();
   const { W, D, H, cx, cz, y } = r, x0 = cx - W / 2, x1 = cx + W / 2, z0 = cz - D / 2, z1 = cz + D / 2;
-  const pal = { lobby: ['#e8e2d6', '#f3efe7', '#b0a690'], office: ['#9fb3c8', '#eef1f4', '#7d8a99'], gas: ['#cfd8dc', '#fffde7', '#43a047'], police: ['#90a4ae', '#e3eaf2', '#1d3557'], shop: ['#d7ccc8', '#fff8e1', '#ff7043'] }[r.kind];
+  const pal = { lobby: ['#e8e2d6', '#f3efe7', '#b0a690'], office: ['#9fb3c8', '#eef1f4', '#7d8a99'], gas: ['#cfd8dc', '#fffde7', '#43a047'], police: ['#90a4ae', '#e3eaf2', '#1d3557'], shop: ['#d7ccc8', '#fff8e1', '#ff7043'], arcade: ['#2b1850', '#4a3a86', '#ff4fd8'] }[r.kind];
   const shopCols = ['#ff7043', '#26a69a', '#ab47bc'];
   const accent = r.kind === 'shop' ? shopCols[r.variant || 0] : pal[2];
   // floor tiles
-  for (let i = 0; i < W / 2; i++) for (let j = 0; j < D / 2; j++) b.box(2, 0.3, 2, x0 + 1 + i * 2, y - 0.15, z0 + 1 + j * 2, (i + j) % 2 ? pal[0] : r.kind === 'lobby' ? '#d8cfbd' : '#cfc8bb');
+  for (let i = 0; i < W / 2; i++) for (let j = 0; j < D / 2; j++) b.box(2, 0.3, 2, x0 + 1 + i * 2, y - 0.15, z0 + 1 + j * 2, (i + j) % 2 ? pal[0] : r.kind === 'arcade' ? '#35205f' : r.kind === 'lobby' ? '#d8cfbd' : '#cfc8bb');
   b.box(W, 0.2, D, cx, y + H + 0.1, cz, '#fafafa');
   const wall = pal[1], th = 0.4;
   b.box(W + th * 2, H, th, cx, y + H / 2, z0 - th / 2, wall); b.box(th, H, D, x0 - th / 2, y + H / 2, cz, wall); b.box(th, H, D, x1 + th / 2, y + H / 2, cz, wall);
@@ -106,7 +130,7 @@ function buildRoom(r) {
   // exit door on the front wall
   if (r.spots[0].type === 'exit') { b.box(2.4, 3, 0.1, cx, y + 1.5, z1 - 0.06, '#5d4037'); gl.box(1.9, 2.6, 0.1, cx, y + 1.35, z1 - 0.1, '#bfe9ff'); gl.box(0.9, 0.3, 0.08, cx, y + 3.3, z1 - 0.1, '#43a047'); }
   // windows (bright) on the side walls
-  for (const sx of [x0 + 0.05, x1 - 0.05]) for (let j = 0; j < Math.floor(D / 5); j++) gl.box(0.08, 1.6, 2.4, sx, y + 2, z0 + 2.5 + j * 5, r.kind === 'office' ? '#a8d8ff' : '#cfeaff');
+  if (r.kind !== 'arcade') for (const sx of [x0 + 0.05, x1 - 0.05]) for (let j = 0; j < Math.floor(D / 5); j++) gl.box(0.08, 1.6, 2.4, sx, y + 2, z0 + 2.5 + j * 5, r.kind === 'office' ? '#a8d8ff' : '#cfeaff');
   const col = (ax0, ax1, az0, az1, top = 1.2) => addCollider({ type: 'box', x0: ax0, x1: ax1, z0: az0, z1: az1, top: y + top, bottom: y - 0.5 });
   const plant = (x, z) => { b.cyl(0.35, 0.28, 0.6, x, y + 0.3, z, '#8d6e63'); b.sphere(0.6, x, y + 1.2, z, '#43a047', 1, 1.3, 1); b.sphere(0.4, x + 0.2, y + 1.7, z, '#66bb6a'); col(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 1.8); };
   const sofa = (x, z, ry) => { const c = '#5c6bc0'; b.box(2.6, 0.5, 1, x, y + 0.35, z, c, 0, ry, 0); const bx = x - Math.sin(ry) * 0.4, bz = z - Math.cos(ry) * 0.4; b.box(2.6, 0.9, 0.25, bx, y + 0.7, bz, c, 0, ry, 0); col(x - 1.4, x + 1.4, z - 1.4, z + 1.4, 1); };
@@ -130,6 +154,30 @@ function buildRoom(r) {
     // filing area for the office job
     for (let i = 0; i < 4; i++) { const fx = cx + 5.5 + i * 1.1; b.box(0.9, 1.3, 0.7, fx, y + 0.65, cz - 4.5, ['#e53935', '#1e88e5', '#43a047', '#fdd835'][i]); } col(cx + 5, cx + 9.9, cz - 4.9, cz - 4.1, 1.3);
     b.box(2.4, 0.1, 1.2, cx + 7, y + 0.8, cz - 2, '#a1887f'); col(cx + 5.8, cx + 8.2, cz - 2.6, cz - 1.4, 1);
+  } else if (r.kind === 'arcade') {
+    // colorful carpet confetti, neon wall tubes, game cabinets, a prize counter
+    const neon = ['#ff4fd8', '#27e6ff', '#ffee58', '#76ff03', '#ff9100'];
+    for (let i = 0; i < 46; i++) { const px = x0 + 1 + ((i * 7.31) % (W - 2)), pz = z0 + 1.5 + ((i * 3.77) % (D - 3)); b.box(0.5 + (i % 3) * 0.2, 0.03, 0.4, px, y + 0.02, pz, neon[i % 5], 0, i * 0.7, 0); }
+    for (let i = 0; i < 5; i++) { gl.box(W - 1, 0.12, 0.08, cx, y + 3.55 + (i % 2) * 0.0 - 0.0, z0 + 0.1, neon[(i + 1) % 5]); break; }
+    gl.box(0.08, 0.14, D - 1, x0 + 0.1, y + 3.6, cz, '#27e6ff'); gl.box(0.08, 0.14, D - 1, x1 - 0.1, y + 3.6, cz, '#ff4fd8'); gl.box(W - 1, 0.14, 0.08, cx, y + 3.6, z1 - 0.1, '#ffee58');
+    const cab = (x, z, c1, c2, playable) => {
+      b.box(1.5, 2.1, 1, x, y + 1.05, z, c1); b.box(1.5, 0.12, 1.1, x, y + 2.15, z, '#212121'); gl.box(1.3, 0.5, 0.06, x, y + 2.0, z + 0.52, c2);
+      gl.box(1.0, 0.75, 0.06, x, y + 1.5, z + 0.52, playable ? '#7be7ff' : '#37474f');
+      b.box(1.4, 0.12, 0.6, x, y + 0.95, z + 0.62, '#263238'); b.cyl(0.05, 0.05, 0.3, x - 0.3, y + 1.15, z + 0.62, '#eeeeee'); b.sphere(0.12, x - 0.3, y + 1.35, z + 0.62, '#e53935');
+      for (let i = 0; i < 3; i++) b.cyl(0.09, 0.09, 0.05, x + 0.1 + i * 0.22, y + 1.02, z + 0.62, neon[(i + 2) % 5]);
+      col(x - 0.8, x + 0.8, z - 0.5, z + 0.9, 2.1);
+    };
+    cab(cx - 8, z0 + 1.2, '#d81b60', '#ff80ab', true); cab(cx - 5, z0 + 1.2, '#f9a825', '#fff176', true); cab(cx - 2, z0 + 1.2, '#1e88e5', '#82b1ff', false); cab(cx + 1, z0 + 1.2, '#43a047', '#b9f6ca', false);
+    for (const [px, pc] of [[cx - 8, '🐹'], [cx - 5, '🪙']]) { const s = emojiSprite(pc, 1.1, '#00000066'); s.position.set(px, y + 3.0, z0 + 1.8); g.add(s); }
+    counter(cx + 6.5, z0 + 2.4, 6); b.box(6, 0.12, 0.7, cx + 6.5, y + 2.6, z0 + 0.5, '#6d4c41');
+    for (let i = 0; i < 12; i++) { const px = cx + 4 + (i % 6) * 1, py = y + 2.8 + Math.floor(i / 6) * 0.55; b.sphere(0.28, px, py, z0 + 0.5, neon[i % 5]); b.sphere(0.1, px, py + 0.3, z0 + 0.5, '#ffffff'); }
+    gl.box(3.2, 0.5, 0.06, cx + 6.5, y + 3.9, z0 + 0.15, '#ffee58');
+    // air hockey table and a claw machine in the middle, benches, plants
+    b.box(3, 0.7, 1.6, cx - 5, y + 0.55, cz + 2, '#1565c0'); gl.box(2.7, 0.04, 1.3, cx - 5, y + 0.92, cz + 2, '#80d8ff'); b.cyl(0.15, 0.15, 0.06, cx - 5.5, y + 0.96, cz + 2, '#e53935'); col(cx - 6.6, cx - 3.4, cz + 1.1, cz + 2.9, 1);
+    b.box(1.6, 2.6, 1.6, cx + 5, y + 1.3, cz + 2, '#8e24aa'); gl.box(1.3, 1.6, 0.05, cx + 5, y + 1.6, cz + 2.82, '#e1bee7'); b.sphere(0.35, cx + 4.8, y + 0.7, cz + 2.2, '#ffeb3b'); b.sphere(0.35, cx + 5.3, y + 0.8, cz + 1.8, '#ff7043'); col(cx + 4.1, cx + 5.9, cz + 1.1, cz + 2.9, 2.6);
+    sofa(x0 + 2.5, cz - 1, -Math.PI / 2); sofa(x1 - 2.5, cz + 4.5, Math.PI / 2);
+    plant(x0 + 1, z1 - 1); plant(x1 - 1, z1 - 1); plant(x1 - 1, cz + 0.5);
+    r.staff = [{ x: cx + 6.5, z: z0 + 1.35, yaw: 0 }];
   } else if (r.kind === 'police') {
     counter(cx, cz - 2.5, 8); b.box(3, 1.4, 0.08, cx - 5, y + 2.2, z0 + 0.1, '#d7ccc8');
     for (let i = 0; i < 6; i++) b.box(0.4, 0.5, 0.05, cx - 6.2 + (i % 3) * 0.6, y + 2.5 - Math.floor(i / 3) * 0.6, z0 + 0.14, ['#fff59d', '#80deea', '#ef9a9a'][i % 3]);
@@ -162,7 +210,7 @@ function buildRoom(r) {
     if (sp.type === 'none' || sp.type === 'job') continue;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: sp.type === 'exit' ? 0x66bb6a : 0x4dd0e1, transparent: true, opacity: 0.55, depthWrite: false }));
     disc.position.set(sp.x, y + 0.03, sp.z); g.add(disc);
-    const s = emojiSprite(sp.type === 'exit' ? '🚪' : sp.type === 'roof' ? '⬆️' : '🛗', 1.1, '#00000066'); s.position.set(sp.x, y + 2.4, sp.z); g.add(s);
+    const s = emojiSprite(sp.type === 'exit' ? '🚪' : sp.type === 'roof' ? '⬆️' : sp.type === 'game' ? GAMES[sp.game].icon : sp.type === 'prize' ? '🏆' : '🛗', 1.1, '#00000066'); s.position.set(sp.x, y + 2.4, sp.z); g.add(s);
   }
   for (const st of r.staff || []) {
     const pm = makePerson(); pm.position.set(st.x, y + (st.sit ? 0.45 : 0), st.z); pm.rotation.y = st.yaw; animatePerson(pm, 0, 0, st.sit ? 'sit' : 'idle'); g.add(pm); st.model = pm;
@@ -214,7 +262,7 @@ export function updateInteriors(dt) {
   if (G.indoor) {
     amb.intensity = 0.55 + (G.night || 0) * 0.6;
     const r = G.indoor.room;
-    for (const sp of r.spots) if ((sp.type === 'exit' || sp.type === 'elev' || sp.type === 'roof') && Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z) < 1.8) { near = sp; break; }
+    for (const sp of r.spots) if ((sp.type === 'exit' || sp.type === 'elev' || sp.type === 'roof' || sp.type === 'game' || sp.type === 'prize') && Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z) < 1.8) { near = sp; break; }
     // staff wave and look around
     for (const st of r.staff || []) if (st.model && !st.sit) { animatePerson(st.model, G.time * 2, 0, Math.hypot(p.pos.x - st.x, p.pos.z - st.z) < 4 ? 'wave' : 'idle'); st.model.rotation.y = Math.atan2(p.pos.x - st.x, p.pos.z - st.z); }
     // hiding inside makes the police lose you
@@ -227,8 +275,9 @@ export function updateInteriors(dt) {
   } else if (p.mode === 'foot') {
     for (const d of doors) if (Math.hypot(p.pos.x - d.x, p.pos.z - d.z) < 2.4 && Math.abs(p.pos.y - d.y) < 2.5) { near = { type: 'door', d }; break; }
   }
+  for (const d of doors) if (d.signMat) { const dd = Math.hypot(p.pos.x - d.x, p.pos.z - d.z); d.signMat.color.setScalar(0.88 + 0.12 * Math.sin(G.time * 5)); d.glow.intensity = !G.indoor && dd < 40 ? (0.6 + G.night * 2.4) * (0.85 + 0.15 * Math.sin(G.time * 5)) : 0; }
   for (const d of doors) if (d.sprite) d.sprite.position.y = d.y + 3.9 + Math.sin(G.time * 2) * 0.15;
-  if (near && !G.attrLabel) G.attrLabel = near.type === 'door' ? 'Go in' : near.type === 'exit' ? 'Go out' : 'Elevator';
+  if (near && !G.attrLabel) G.attrLabel = near.type === 'door' ? 'Go in' : near.type === 'exit' ? 'Go out' : near.type === 'game' ? 'Play' : near.type === 'prize' ? 'Scores' : 'Elevator';
 }
 export function interiorPrompt() {
   if (!near) return null;
@@ -240,6 +289,8 @@ export function interiorUse() {
   if (!near || trans) return false;
   const sp = near;
   if (sp.type === 'door') { fadeTo(() => enterRoom(sp.d.room.id)); trans.msg = [`🚪 ${sp.d.name}`, G.isTouch ? 'Walk around! Tap Go out at the door to leave.' : 'Walk around! Press E at the door to leave.']; }
+  else if (sp.type === 'game') { openArcade(sp.game, { clearKeys: G.clearKeys }); }
+  else if (sp.type === 'prize') { const b = arcadeBest(); ui().toast(`🏆 Best scores — Mole Pop: ${b.moles || 0} · Coin Catch: ${b.coins || 0}. Win cash prizes at the cabinets!`); sfx.check(); }
   else if (sp.type === 'exit') { fadeTo(() => exitRoom()); }
   else if (sp.type === 'elev') { fadeTo(() => enterRoom(sp.to)); trans.msg = [rooms[sp.to].kind === 'office' ? `🏢 ${rooms[sp.to].name}` : `🛗 ${rooms[sp.to].name}`, '']; }
   else if (sp.type === 'roof') { fadeTo(() => goRoof(sp.sky)); trans.msg = [`🏙️ Top of ${skyscrapers[sp.sky].name}!`, G.isTouch ? 'Jump off to parachute, or tap Elevator to go down.' : 'Jump off to parachute down, or press E at the elevator.']; }

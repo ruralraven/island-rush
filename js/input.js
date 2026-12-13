@@ -74,7 +74,7 @@ function initTouch() {
     const off = () => { touchState[key] = false; el.classList.remove('down'); };
     el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
   };
-  hold($('t-splat'), 'fire'); hold($('t-jump'), 'jump'); hold($('t-boost'), 'boost'); hold($('t-up'), 'up'); hold($('t-down'), 'down'); hold($('t-horn'), 'horn');
+  hold($('t-splat'), 'fire'); hold($('t-jump'), 'jump'); hold($('t-boost'), 'boost'); hold($('t-up'), 'up'); hold($('t-down'), 'down'); hold($('t-horn'), 'horn'); hold($('b-honk'), 'horn');
   const tap = (el, act) => el && el.addEventListener('pointerdown', e => { input.pressed.add(act); e.preventDefault(); });
   tap($('t-enter'), 'enter'); tap($('t-equip'), 'blaster'); tap($('t-splat'), 'fire'); tap($('t-splat'), 'splatbtn');
 }
