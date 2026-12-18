@@ -18,6 +18,7 @@ import { spawnTraffic, spawnPeds, spawnPolice, updateNPCs, commitOffense, clearW
 import { initMissions, updateMissions, onLand, endMission, starCount } from './missions.js';
 import { initInput, readInput, input, takePressed, clearKeys } from './input.js';
 import { initAudio, updateAudio, sfx, setMuted, cycleRadio, getRadio, setRadio } from './audio.js';
+import { initClouds81, updateClouds81 } from './clouds81.js';
 import { initV8, updateV8, v8Prompt, v8Use, triggerNextEvent, chestCount } from './v8.js';
 import { ui, updateHud, drawBigMap, mapClickToWorld } from './hud.js';
 import { clamp, lerp, angDiff } from './util.js';
@@ -98,7 +99,7 @@ const steps = [
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
   ['Opening the doors…', () => { initInteriors(scene); G.clearKeys = clearKeys; initArcade(); initJobs(scene); initChase(scene, events); }],
-  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); initDetail72(scene); initWeather(scene); initV8(scene); }],
+  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); initDetail72(scene); initWeather(scene); initV8(scene); initClouds81(scene); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -326,7 +327,7 @@ function titleCamera(dt) {
   const t = G.time * 0.05;
   camera.position.set(Math.cos(t) * 420 - 40, 150, Math.sin(t) * 420 + 60);
   camera.lookAt(-30, 20, 100);
-  updateWorld(dt, camera.position, new THREE.Vector3(-30, 0, 100)); updateDetail(dt, camera.position);
+  updateWorld(dt, camera.position, new THREE.Vector3(-30, 0, 100)); updateDetail(dt, camera.position); updateClouds81(dt, camera.position);
 }
 function step(dt) {
   G.time += dt;
@@ -384,7 +385,7 @@ function step(dt) {
   updateMissions(dt);
   if (G.bustMeter >= 1) { busted(); return; }
   updateCamera(dt);
-  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos); updateDetail72(dt, p.pos, camera); updateWeather(dt, camera.position); updateV8(dt, camera.position);
+  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos); updateDetail72(dt, p.pos, camera); updateWeather(dt, camera.position); updateV8(dt, camera.position); updateClouds81(dt, camera.position);
   // prompts
   const ap = interiorPrompt() || jobPrompt() || v8Prompt() || attractionPrompt();
   if (ap) ui.prompt(ap);

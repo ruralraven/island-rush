@@ -565,29 +565,7 @@ function buildGrandAvenueVisuals(scene) {
   const m = getMats();
   const SY = TOWN_Y + 0.28;
 
-  // 1. Towering Puffy Sunlit White Cumulus Clouds rising behind the skyline (1 draw call!)
-  const cb = new Builder();
-  const cloudCenters = [
-    [-160, 120, -480, 1.35], [40, 140, -520, 1.5], [240, 115, -460, 1.25],
-    [460, 130, -180, 1.4], [520, 125, 180, 1.3], [320, 135, 520, 1.45],
-    [-40, 145, 580, 1.6], [-340, 130, 480, 1.4], [-520, 120, 140, 1.3],
-    [-480, 135, -240, 1.35],
-  ];
-  for (let i = 0; i < cloudCenters.length; i++) {
-    if (lite && i % 2 === 1) continue;
-    const [cx, cy, cz, sc] = cloudCenters[i];
-    // Layered cumulus bank: warm cream base + bright white towering puffs
-    cb.sphere(36 * sc, cx, cy, cz, '#f3f6fb', 1.7, 0.72, 1.15, 8);
-    cb.sphere(30 * sc, cx - 34 * sc, cy + 8 * sc, cz + 10 * sc, '#ffffff', 1.35, 0.85, 1.05, 8);
-    cb.sphere(32 * sc, cx + 32 * sc, cy + 12 * sc, cz - 8 * sc, '#ffffff', 1.35, 0.9, 1.05, 8);
-    cb.sphere(28 * sc, cx + 6 * sc, cy + 28 * sc, cz, '#ffffff', 1.15, 1.05, 1.0, 8);
-    cb.sphere(22 * sc, cx - 18 * sc, cy + 24 * sc, cz + 6 * sc, '#fffdf8', 1.1, 0.95, 0.95, 7);
-    cb.sphere(24 * sc, cx + 22 * sc, cy - 8 * sc, cz + 12 * sc, '#e5edf7', 1.5, 0.55, 1.1, 7);
-  }
-  cumulusClouds = new THREE.Mesh(cb.build(), new THREE.MeshLambertMaterial({
-    vertexColors: true, emissive: new THREE.Color(0xfffaf0), emissiveIntensity: 0.42, fog: false,
-  }));
-  scene.add(cumulusClouds);
+  // 1. (v8.1: the old blocky sphere clouds were removed; realistic clouds live in clouds81.js)
 
   // 2. Lush Rows of Leafy Green Street Trees lining BOTH sides of the main downtown avenues
   //    (2 InstancedMeshes total: trunks + multi-puff sunlit green crowns)
