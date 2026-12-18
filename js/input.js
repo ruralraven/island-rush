@@ -22,6 +22,8 @@ export function initInput(canvas) {
     if (k === 'r') input.pressed.add('reset');
     if (k === 'n') input.pressed.add('mute');
     if (k === 'l') input.pressed.add('daynight');
+    if (k === 'k') input.pressed.add('radio');
+    if (k === 'j') input.pressed.add('nextevent');
     if (k === 'b') input.pressed.add('blaster');
     if (k === 'v') input.pressed.add('fire');
   });

@@ -17,7 +17,8 @@ import { initDealer, updateDealer, openDealer, owned, isOpen as dealerOpen, rend
 import { spawnTraffic, spawnPeds, spawnPolice, updateNPCs, commitOffense, clearWanted, resetCopsAway, setToast, whoSaw } from './npcs.js';
 import { initMissions, updateMissions, onLand, endMission, starCount } from './missions.js';
 import { initInput, readInput, input, takePressed, clearKeys } from './input.js';
-import { initAudio, updateAudio, sfx, setMuted } from './audio.js';
+import { initAudio, updateAudio, sfx, setMuted, cycleRadio, getRadio, setRadio } from './audio.js';
+import { initV8, updateV8, v8Prompt, v8Use, triggerNextEvent, chestCount } from './v8.js';
 import { ui, updateHud, drawBigMap, mapClickToWorld } from './hud.js';
 import { clamp, lerp, angDiff } from './util.js';
 import { initInteriors, updateInteriors, interiorPrompt, interiorUse, exitRoom, enterRoom, rooms as _rooms, doors as _doors } from './interiors.js';
@@ -61,6 +62,7 @@ let garageVeh = null, lastIx = null, frame = 0;
 G.pin = null;
 
 const events = {
+
   crash(v, imp) {
     if (v.driver !== 'player') return;
     sfx.crash(Math.min(1, imp / 20)); G.shake = Math.min(1.2, imp / 18);
@@ -78,6 +80,7 @@ const events = {
   },
   land: onLand,
 };
+G.events = events;
 function respawnVehicle(v) {
   if (v.driver === 'player') return;
   if (v === garageVeh) { v.dispose(); G.vehicles.splice(G.vehicles.indexOf(v), 1); garageVeh = null; return; }
@@ -95,7 +98,7 @@ const steps = [
   ['Waking up the town…', () => { spawnTraffic(G.lite ? 12 : 26); spawnPeds(G.lite ? 28 : 64); spawnPolice(5, events); }],
   ['Hiding the stars…', () => { G.player = new Player(POI.plaza.x, POI.plaza.z); G.player.yaw = Math.PI; initAttractions(scene); initMissions(scene); initPaint(scene); initDealer(scene, { spawn: spawnFromGarage, onChange: buildGarage, clearKeys }); }],
   ['Opening the doors…', () => { initInteriors(scene); G.clearKeys = clearKeys; initArcade(); initJobs(scene); initChase(scene, events); }],
-  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); initDetail72(scene); initWeather(scene); }],
+  ['Adding little details…', () => { initDetail(scene); initEffects(scene); initDetail6(scene); initLook7(scene); initDetail72(scene); initWeather(scene); initV8(scene); }],
   ['Ready!', () => { initInput(canvas); bindUI(); resize(); }],
 ];
 let si = 0;
@@ -119,9 +122,10 @@ function pauseGame(on) {
   if (on) {
     $('b-quitjob').classList.toggle('hidden', !G.mission);
     $('b-mute-p').textContent = `Sound: ${G.muted ? 'Off' : 'On'}`;
+    const rEl = $('b-music-p'); if (rEl) rEl.textContent = `Radio: ${getRadio().name}`;
     $('b-quality').textContent = `Graphics: ${G.lite ? 'Fast' : 'Pretty'}`;
-    const sc = starCount();
-    $('stats').textContent = `🌟 Stars ${sc.got}/${sc.total} · 🔥 Jumps ${G.save.stunts.length}/6 · 💰 Robbed ${G.save.robbed || 0} · 🍕 ${G.save.done.pizza || 0} · 🚕 ${G.save.done.taxi || 0}` + (G.save.best.race ? ` · 🏁 best ${G.save.best.race}s` : '') + ` · 🎈 ${G.save.popped || 0} popped · 🎯 best ${G.save.best.splat || 0}`;
+    const sc = starCount(), cc = chestCount();
+    $('stats').textContent = `🌟 Stars ${sc.got}/${sc.total} · 🪙 Chests ${cc.got}/${cc.total} · 🔥 Jumps ${G.save.stunts.length}/6 · 💰 Robbed ${G.save.robbed || 0} · 🍕 ${G.save.done.pizza || 0} · 🚕 ${G.save.done.taxi || 0}` + (G.save.best.race ? ` · 🏁 best ${G.save.best.race}s` : '') + ` · 🎈 ${G.save.popped || 0} popped · 🎯 best ${G.save.best.splat || 0}`;
   }
 }
 function bindUI() {
@@ -137,6 +141,8 @@ function bindUI() {
   click('b-quitjob', () => { endMission(false, 'Job stopped'); pauseGame(false); });
   click('b-unstick', () => { unstick(); pauseGame(false); });
   click('b-mute-p', () => { toggleMute(); $('b-mute-p').textContent = `Sound: ${G.muted ? 'Off' : 'On'}`; });
+  if ($('b-music-p')) click('b-music-p', () => { toggleRadio(); $('b-music-p').textContent = `Radio: ${getRadio().name}`; });
+  if ($('b-event-p')) click('b-event-p', () => { triggerNextEvent(); pauseGame(false); });
   click('b-quality', () => { G.save.quality = G.lite ? 'pretty' : 'lite'; saveGame(true); $('b-quality').textContent = 'Reloading…'; setTimeout(() => location.reload(), 300); });
   click('b-garage-close', closeGarage);
   click('b-map-close', closeMap);
@@ -149,6 +155,7 @@ function bindUI() {
   hudBtn('b-pause', () => pauseGame(true));
   hudBtn('b-mute', toggleMute);
   hudBtn('b-day', toggleDay);
+  if ($('b-music')) hudBtn('b-music', toggleRadio);
   $('how-keys').classList.toggle('hidden', G.isTouch && !params.has('keys'));
   $('how-touch').classList.toggle('hidden', !G.isTouch);
   $('a2hs').classList.toggle('hidden', !G.isTouch);
@@ -181,7 +188,30 @@ function startGame() {
   ui.toast('Police only chase you if they SEE you do something bad.');
 }
 function toggleMute() { setMuted(!G.muted); $('b-mute').textContent = G.muted ? '🔇' : '🔊'; saveGame(true); }
-function toggleDay() { G.dayT = G.night > 0.5 ? 0.7 : 0.82; $('b-day').textContent = G.night > 0.5 ? '🌙' : '☀️'; }
+const MOODS = [
+  { name: 'Golden Hour', icon: '🌅', dayT: 0.7, rain: 0 },
+  { name: 'Sunny Day', icon: '☀️', dayT: 0.5, rain: 0 },
+  { name: 'Starry Night', icon: '🌙', dayT: 0.92, rain: 0 },
+  { name: 'Rainy Storm', icon: '🌧️', dayT: 0.62, rain: 1 },
+];
+let moodIdx = 0;
+function toggleDay() {
+  moodIdx = (moodIdx + 1) % MOODS.length;
+  const m = MOODS[moodIdx];
+  G.dayT = m.dayT;
+  if (window.__weather) window.__weather.force(m.rain);
+  G.rain = m.rain;
+  $('b-day').textContent = m.icon;
+  ui.toast(`${m.icon} Mood: ${m.name}`);
+}
+function toggleRadio() {
+  const r = cycleRadio();
+  G.save.radio = r.idx;
+  const b = $('b-music');
+  if (b) { b.textContent = r.idx === 0 ? '🎵' : '🎶'; b.classList.toggle('on', r.idx > 0); }
+  ui.toast(`📻 Island Radio: ${r.name}`);
+  saveGame(true);
+}
 function openGarage() { G.paused = true; clearKeys(); show('garage'); }
 function closeGarage() { show('garage', false); if (!G.started) show('title'); else G.paused = false; }
 function openMap() { G.paused = true; clearKeys(); drawBigMap(); show('map'); }
@@ -309,17 +339,21 @@ function step(dt) {
   if (takePressed('garage')) { openGarage(); return; }
   if (takePressed('mute')) toggleMute();
   if (takePressed('daynight')) toggleDay();
+  if (takePressed('radio')) toggleRadio();
+  if (takePressed('nextevent')) triggerNextEvent();
   if (takePressed('reset')) unstick();
   const near = p.inVehicle || isRiding() || p.mode === 'ride' ? null : nearestFreeVehicle();
   if (takePressed('enter')) {
     if (!p.inVehicle && interiorUse()) { /* door or elevator inside */ }
     else if (jobUse()) { /* job shift */ }
+    else if (!p.inVehicle && v8Use()) { /* lighthouse lookout */ }
     else if (!p.inVehicle && attractionUse()) { /* elevator or ride */ }
     else if (p.inVehicle) p.exit();
     else if (near) { p.enter(near); if (near.type === 'heli' && !G.save.heliTip) { G.save.heliTip = true; ui.big('🚁 Sky Hopper', G.isTouch ? 'Hold Up to fly. Stick tilts and turns.' : 'Hold Space to go up. C goes down. W S tilt, A D turn.'); } }
   }
   if (input.horn && p.inVehicle && !G.hornHeld && p.vehicle && p.vehicle.type !== 'car' && p.vehicle.type !== 'bike') sfx.horn(); // boats and others keep the short beep
   G.hornHeld = input.horn;
+  G.honking = !!(input.horn && p.inVehicle);
   // player and their vehicle
   if (p.inVehicle) {
     const v = p.vehicle;
@@ -350,9 +384,9 @@ function step(dt) {
   updateMissions(dt);
   if (G.bustMeter >= 1) { busted(); return; }
   updateCamera(dt);
-  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos); updateDetail72(dt, p.pos, camera); updateWeather(dt, camera.position);
+  updateWorld(dt, camera.position, p.pos); updateDetail(dt, camera.position); updateEffects(dt, camera); updateDetail6(); updateLook7(p.pos); updateDetail72(dt, p.pos, camera); updateWeather(dt, camera.position); updateV8(dt, camera.position);
   // prompts
-  const ap = interiorPrompt() || jobPrompt() || attractionPrompt();
+  const ap = interiorPrompt() || jobPrompt() || v8Prompt() || attractionPrompt();
   if (ap) ui.prompt(ap);
   else if (near) ui.prompt(G.isTouch ? `Tap Hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}` : `Press E to hop in: ${VEH[near.kind].emoji} ${VEH[near.kind].name}`);
   else ui.prompt(null);
@@ -374,7 +408,7 @@ function updateTouchButtons(near) {
   $('t-up').classList.toggle('hidden', !heli); $('t-down').classList.toggle('hidden', !heli);
   $('t-jump').classList.toggle('hidden', heli); $('t-boost').classList.toggle('hidden', heli);
   $('t-jump').textContent = v ? (v.type === 'boat' ? 'Slow' : 'Brake') : mode === 'swim' ? 'Swim' : 'Jump';
-  $('t-boost').textContent = v ? 'Nitro' : 'Run';
+  $('t-boost').textContent = v ? '⚡ Turbo' : 'Run';
   $('t-enter').textContent = v ? 'Get out' : G.attrLabel || 'Hop in';
   $('t-enter').style.opacity = v || near || G.attrLabel ? '1' : '0.45';
   $('t-horn').classList.toggle('hidden', !v);
@@ -433,7 +467,7 @@ function updateCamera(dt) {
 // test hooks for automatic checks
 import { astats as _astats, audioUnlocked as _au } from './audio.js';
 window.__audio = { astats: _astats, unlocked: _au };
-window.IR = { openDealer, setEquipped, blaster, G, cam, events, unstick, busted, spawnFromGarage, startGame, nearestFreeVehicle, commitOffense, whoSaw };
+window.IR = { openDealer, setEquipped, blaster, G, cam, events, unstick, busted, spawnFromGarage, startGame, nearestFreeVehicle, commitOffense, whoSaw, toggleDay, toggleRadio, triggerNextEvent };
 import { markers as _markers, endMission as _endMission } from './missions.js';
 import { ramps as _ramps, starSpots as _starSpots } from './world.js';
 window.__poi = POI;

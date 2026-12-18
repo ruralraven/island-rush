@@ -258,3 +258,11 @@ body.paused #jobhud, body.paused #jobpanel { display: none !important; }
   body.touch #hud-btns { bottom: calc(176px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 520px) and (min-height: 501px) { #big { top: 50%; } }
+
+/* v8.0 HUD polish */
+.round.on { background: rgba(0, 229, 255, .85); color: #052630; border-color: #fff; }
+#chest-chip { color: #ffe082; }
+@media (max-width: 520px) and (min-height: 501px) {
+  body.touch #hud-btns { right: calc(86px + env(safe-area-inset-right)); bottom: calc(222px + env(safe-area-inset-bottom)); gap: 4px; }
+  body.touch #hud-btns .round { width: 40px; height: 40px; font-size: 17px; }
+}

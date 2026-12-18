@@ -1,6 +1,11 @@
 import { G } from './state.js';
 // All sounds are made with WebAudio. No sound files needed.
-export const astats = { nodes: 0, horns: 0, sirenGain: 0, hornGain: 0, state: 'none' };
+export const astats = { nodes: 0, horns: 0, sirenGain: 0, hornGain: 0, state: 'none', radio: 0 };
+export const RADIO_STATIONS = ['Off', 'Island Chill', 'City Cruise', 'Arcade Rush'];
+let radioIdx = 0, radioStep = 0, radioAcc = 0;
+export function getRadio() { return { idx: radioIdx, name: RADIO_STATIONS[radioIdx] }; }
+export function setRadio(i) { radioIdx = ((i % RADIO_STATIONS.length) + RADIO_STATIONS.length) % RADIO_STATIONS.length; astats.radio = radioIdx; radioStep = 0; radioAcc = 0; return getRadio(); }
+export function cycleRadio() { return setRadio(radioIdx + 1); }
 let hornN = null;
 let ctx = null, master = null, engine = null, rotor = null, siren = null, noiseBuf = null, wind = null;
 export function initAudio() {
@@ -67,6 +72,34 @@ export function updateAudio(state) {
   siren.so.frequency.setTargetAtTime(ph ? 620 : 880, t, 0.03);
   siren.sg.gain.setTargetAtTime(run ? Math.min(1, sirenAmt) * 0.07 : 0, t, 0.1); astats.sirenGain = run ? Math.min(1, sirenAmt) * 0.07 : 0; // louder when closer
   wind.wg.gain.setTargetAtTime(run ? 0.02 + Math.min(0.06, height * 0.0006 + speed * 0.0008) : 0, t, 0.3);
+  // v8 Island Radio synth music loop
+  if (run && !G.muted && radioIdx > 0) {
+    const dtStep = radioIdx === 1 ? 0.28 : radioIdx === 2 ? 0.22 : 0.16;
+    radioAcc += G.dt || 0.016;
+    if (radioAcc >= dtStep) {
+      radioAcc -= dtStep;
+      const st = radioStep++ % 16;
+      if (radioIdx === 1) {
+        // Island Chill: sunny marimba arpeggio + warm bass
+        const mel = [523, 659, 784, 659, 587, 740, 880, 740, 494, 659, 784, 988, 659, 587, 523, 0];
+        const bas = [131, 0, 0, 0, 147, 0, 0, 0, 165, 0, 0, 0, 196, 0, 0, 0];
+        if (mel[st]) tone(mel[st], 0.22, 'sine', 0.045);
+        if (bas[st]) tone(bas[st], 0.45, 'triangle', 0.055);
+      } else if (radioIdx === 2) {
+        // City Cruise: smooth retro synthwave groove
+        const mel = [440, 0, 523, 659, 587, 0, 523, 440, 392, 0, 494, 587, 659, 0, 523, 494];
+        const bas = [110, 110, 0, 110, 131, 131, 0, 131, 98, 98, 0, 98, 123, 123, 0, 123];
+        if (mel[st]) tone(mel[st], 0.2, 'triangle', 0.04);
+        if (bas[st]) tone(bas[st], 0.18, 'sawtooth', 0.025);
+      } else if (radioIdx === 3) {
+        // Arcade Rush: upbeat chiptune loop
+        const mel = [523, 659, 784, 1047, 784, 659, 587, 784, 880, 1047, 880, 784, 659, 784, 1047, 1319];
+        const bas = [131, 0, 196, 0, 147, 0, 220, 0, 175, 0, 262, 0, 196, 0, 294, 0];
+        if (mel[st]) tone(mel[st], 0.12, 'square', 0.024);
+        if (bas[st]) tone(bas[st], 0.14, 'triangle', 0.04);
+      }
+    }
+  }
 }
 function tone(freq, dur, type = 'sine', vol = 0.2, slide = 0, delay = 0) {
   if (!ctx || G.muted) return;
@@ -107,4 +140,8 @@ export const sfx = {
   splat: () => { noise(0.16, 0.22, 1500); tone(260, 0.16, 'sine', 0.16, -150); tone(520, 0.08, 'triangle', 0.08, -200, 0.03); },
   pop: () => { noise(0.07, 0.3, 6000); tone(1000, 0.12, 'triangle', 0.14, 600); tone(1500, 0.1, 'square', 0.05, 0, 0.07); },
   hey: () => { tone(520, 0.1, 'triangle', 0.08, 120); tone(440, 0.12, 'triangle', 0.08, -60, 0.1); },
+  chest: () => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.24, 'triangle', 0.14, 0, i * 0.075)); },
+  ring: () => { tone(880, 0.12, 'sine', 0.14, 240); tone(1320, 0.22, 'triangle', 0.13, 180, 0.06); },
+  boost: () => { noise(0.28, 0.18, 2200); tone(220, 0.28, 'sawtooth', 0.07, 420); },
+  event: () => { [440, 554, 659, 880].forEach((f, i) => tone(f, 0.2, 'triangle', 0.12, 0, i * 0.09)); },
 };

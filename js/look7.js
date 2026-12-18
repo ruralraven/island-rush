@@ -19,7 +19,7 @@ function glassTextures() {
       for (const [half, hx] of [[0, 0], [1, cw / 2]]) {
         const t = L * (0.92 + r() * 0.16);
         const gr = g.createLinearGradient(0, y, 0, y + ch);
-        gr.addColorStop(0, `rgb(${28 * t | 0},${86 * t | 0},${112 * t | 0})`); gr.addColorStop(0.7, `rgb(${15 * t | 0},${54 * t | 0},${76 * t | 0})`); gr.addColorStop(1, `rgb(${10 * t | 0},${40 * t | 0},${64 * t | 0})`);
+        gr.addColorStop(0, `rgb(${44 * t | 0},${116 * t | 0},${168 * t | 0})`); gr.addColorStop(0.55, `rgb(${26 * t | 0},${82 * t | 0},${130 * t | 0})`); gr.addColorStop(1, `rgb(${18 * t | 0},${56 * t | 0},${96 * t | 0})`);
         g.fillStyle = gr; g.fillRect(x + hx, y, cw / 2, ch);
       }
       g.fillStyle = '#c9d3da'; g.fillRect(x, y + ch - 14, cw, 14); g.fillStyle = '#8d9aa4'; g.fillRect(x, y + ch - 16, cw, 3); // floor band

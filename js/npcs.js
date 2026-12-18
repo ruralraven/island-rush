@@ -14,8 +14,9 @@ export function setToast(fn) { toast = fn; }
 // ---------- Traffic ----------
 export function spawnTraffic(n) {
   for (let i = 0; i < n; i++) {
-    const kind = pick(['sedan', 'sedan', 'sedan', 'van', 'taxi', 'pickup', 'sunny']);
-    const color = kind === 'taxi' ? '#ffd600' : pick(CAR_COLORS);
+    const kind = pick(['taxi', 'taxi', 'taxi', 'sedan', 'sedan', 'sedan', 'van', 'pickup', 'sunny']);
+    const sleekCols = ['#263238', '#37474f', '#cfd8dc', '#eceff1', '#1e3a5f', '#455a64', '#90a4ae', '#1565c0', '#b71c1c'];
+    const color = kind === 'taxi' ? '#ffd600' : (kind === 'sedan' ? pick(sleekCols) : pick(CAR_COLORS));
     const model = makeCar(kind === 'sunny' ? 'sedan' : kind, color, { merged: true, stripe: pick(CAR_COLORS) });
     model.traverse(o => { if (o.isMesh) o.castShadow = !G.lite; });
     G.scene.add(model);
@@ -168,7 +169,17 @@ function updatePeds(dt) {
       p.yaw += angDiff(p.idle ? ty + 1.2 : ty, p.yaw) * (1 - Math.exp(-6 * dt));
       p.model.position.copy(p.pos); p.model.rotation.set(0, p.yaw, 0);
       p.phase += dt * spd * 4.5;
-      if (p.idle) {
+      // v8: if player honks car horn nearby, peds turn and do a friendly cartoon hop & wave!
+      if (G.honking && dP < 18 && !p.waveT) { p.waveT = 1.6; }
+      if (p.waveT > 0) {
+        p.waveT -= dt;
+        const hop = Math.abs(Math.sin(p.waveT * 8)) * 0.45;
+        p.model.position.y += hop;
+        const faceP = Math.atan2(ppos.x - p.pos.x, ppos.z - p.pos.z);
+        p.yaw += angDiff(faceP, p.yaw) * (1 - Math.exp(-10 * dt));
+        p.model.rotation.set(0, p.yaw, 0);
+        animatePerson(p.model, G.time * 6 + p.phase, 0.1, 'wave');
+      } else if (p.idle) {
         const k = p.idleKind, on = Math.sin(G.time * 0.5 + p.phase) > (k === 'phone' ? -0.6 : 0.55);
         animatePerson(p.model, G.time * 3 + p.phase, 0.05, on && k !== 'look' ? k : 'walk');
       }

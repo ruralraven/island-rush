@@ -7,7 +7,7 @@ import { sfx } from './audio.js';
 
 export class Player {
   constructor(x, z) {
-    this.model = makePerson({ shirt: '#ff6f00', pants: '#1565c0', skin: '#e0ac69', hair: '#3e2723', cap: '#d50000', backpack: '#2e7d32' });
+    this.model = makePerson({ shirt: '#f57c00', pants: '#28559a', skin: '#e0ac69', hair: '#4e342e', backpack: '#4b5332' });
     G.scene.add(this.model);
     const cb = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xff4081, side: THREE.DoubleSide }));
     cb.scale.set(1, 0.6, 1); cb.position.y = 5;

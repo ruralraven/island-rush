@@ -44,9 +44,12 @@ export class Vehicle {
     const s = this.spec;
     if (this.sunk > 0) { this.sunk += dt; this.pos.y -= dt * 0.8; this.vel.multiplyScalar(Math.exp(-2 * dt)); this.pos.x += this.vel.x * dt; this.pos.z += this.vel.z * dt; return; }
     let vf = this.fwdSpeed;
-    const boosting = c.boost && this.nitro > 0.02 && c.throttle > 0 && this.driver === 'player';
+    const boosting = c.boost && this.nitro > 0.02 && (c.throttle > 0 || vf > 3) && this.driver === 'player';
     const nl = s.nitroLen || 1;
-    if (boosting) this.nitro = Math.max(0, this.nitro - dt * 0.3 / nl); else if (this.driver === 'player') this.nitro = Math.min(1, this.nitro + dt * 0.07 * nl);
+    if (boosting) {
+      this.nitro = Math.max(0, this.nitro - dt * 0.28 / nl);
+      if (c.throttle <= 0) c = Object.assign({}, c, { throttle: 1 });
+    } else if (this.driver === 'player') this.nitro = Math.min(1, this.nitro + dt * 0.1 * nl);
     this.boosting = boosting;
     let offF = 1;
     if (s.offroad !== undefined && this.onGround && this.driver === 'player' && !isRoad(this.pos.x, this.pos.z, 3) && !inTown(this.pos.x, this.pos.z) && this.pos.y - terrainH(this.pos.x, this.pos.z) < 0.4) offF = s.offroad;

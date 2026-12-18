@@ -27,6 +27,7 @@
       <div id="wanted"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
       <div class="chip small" id="wx-chip" title="Weather">☀️</div>
       <div class="chip small" id="star-chip">🌟 <span id="star-n">0/0</span></div>
+      <div class="chip small" id="chest-chip">🪙 <span id="chest-n">0/10</span></div>
       <div id="hide-meter" class="meter hidden"><div class="meter-label">Hide! Stay out of sight to lose a star</div><div class="bar"><div class="fill" id="hide-fill"></div></div></div>
       <div id="bust-meter" class="meter hidden"><div class="meter-label">The police are catching you! Move!</div><div class="bar"><div class="fill bust" id="bust-fill"></div></div></div>
     </div>
@@ -36,7 +37,8 @@
       <div id="hud-btns">
         <button type="button" class="round hidden" id="b-honk" title="Honk (H)">📣</button>
         <button type="button" class="round" id="b-map" title="Map (M)">🗺️</button>
-        <button type="button" class="round" id="b-day" title="Day or night">🌙</button>
+        <button type="button" class="round" id="b-day" title="Time & Weather (L)">🌅</button>
+        <button type="button" class="round" id="b-music" title="Island Radio (K)">🎵</button>
         <button type="button" class="round" id="b-mute" title="Sound (N)">🔊</button>
         <button type="button" class="round" id="b-pause" title="Pause (P)">⏸</button>
       </div>
@@ -83,7 +85,7 @@
         <button type="button" class="btn ghost" id="b-garage-t">Garage</button>
       </div>
       <p class="a2hs" id="a2hs">On iPhone: open this in Safari, tap Share, then "Add to Home Screen" to play it like an app. Turn your phone sideways.</p>
-      <p class="ver">v7.3</p>
+      <p class="ver">v8.0</p>
     </div>
   </div>
 
@@ -150,6 +152,8 @@
       <button type="button" class="btn ghost" id="b-unstick">Unstick me</button>
       <button type="button" class="btn ghost" id="b-quality">Graphics: Pretty</button>
       <button type="button" class="btn ghost" id="b-how-p">How to play</button>
+      <button type="button" class="btn ghost" id="b-event-p">⚡ Next Live Event</button>
+      <button type="button" class="btn ghost" id="b-music-p">Radio: Off</button>
       <button type="button" class="btn ghost" id="b-mute-p">Sound: On</button>
       <div class="stats" id="stats"></div>
     </div>
@@ -209,6 +213,7 @@
           <span>🏍️ 🛵 Free motorcycles to find</span>
           <span>💰 Robbery spots · 🍕🏁🚁🚤 Missions</span>
           <span>🔵 Police car · 🚤 Police boat · 🚁 Police helicopter</span>
+          <span>🎢 Stunt Park &amp; Air Rings · 🗼 Lighthouse Cove · 🪙 Treasure Chests · ⚡ Live Event</span>
           <span>⭐ Job target · 📍 Your pin</span>
         </div>
         <button type="button" class="btn ghost" id="b-pin-clear">Remove pin</button>

@@ -3,6 +3,7 @@ import { POI, mapCanvas, worldToMap, icons, X0, Z0, X1, Z1 } from './world.js';
 import { activeCheckpoint, starCount } from './missions.js';
 import { VEH } from './models.js';
 import { aliveTargets } from './paint.js';
+import { v8MapData, chestCount } from './v8.js';
 
 const $ = id => document.getElementById(id);
 let toastT = 0, bigT = 0, popT = 0;
@@ -22,7 +23,7 @@ export const ui = {
 };
 G.ui = ui;
 
-let lastMoney = -1, lastWanted = -1, lastStars = '';
+let lastMoney = -1, lastWanted = -1, lastStars = '', lastChests = '';
 export function updateHud(dt, camYaw) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').classList.add('hidden'); }
   if (toastT <= 0 && queue.length) { const m = queue.shift(); $('toast').textContent = m; $('toast').classList.remove('hidden'); toastT = 2.8; }
@@ -33,6 +34,7 @@ export function updateHud(dt, camYaw) {
   G.wantedFlash = Math.max(0, G.wantedFlash - dt);
   $('wanted').classList.toggle('flash', G.wantedFlash > 0 || G.bustMeter > 0.05);
   const sc = starCount(), ss = `${sc.got}/${sc.total}`; if (ss !== lastStars) { lastStars = ss; $('star-n').textContent = ss; }
+  const cc = chestCount(), cs = `${cc.got}/${cc.total}`; if (cs !== lastChests) { lastChests = cs; const ce = $('chest-n'); if (ce) ce.textContent = cs; }
   const hide = G.wanted > 0 && G.seenTimer > 0.6;
   $('hide-meter').classList.toggle('hidden', !hide || G.bustMeter > 0.05);
   if (hide) $('hide-fill').style.width = `${Math.min(100, G.seenTimer / 10 * 100)}%`;
@@ -98,6 +100,24 @@ function drawMinimap(camYaw) {
     if (c.heli) { g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 7, y + 6); g.lineTo(x - 7, y + 6); g.closePath(); g.fill(); g.stroke(); if (c.cone && c.cone.visible) { const [sx, sy] = toMini(c.spot.x, c.spot.z); g.fillStyle = 'rgba(255,240,150,0.45)'; g.beginPath(); g.arc(sx, sy, 6, 0, Math.PI * 2); g.fill(); } }
     else { g.fillRect(x - 5, y - 5, 10, 10); g.strokeRect(x - 5, y - 5, 10, 10); }
   }
+  // v8: nearby unopened treasure chests & live event beacon on minimap
+  const v8m = v8MapData();
+  for (const ch of v8m.chests) {
+    if (ch.opened) continue;
+    const [cx, cy] = toMini(ch.x, ch.z);
+    if (Math.hypot(cx - R, cy - R) < R - 6) {
+      g.fillStyle = '#ffd54f'; g.strokeStyle = '#5d4037'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(cx, cy, 4, 0, Math.PI * 2); g.fill(); g.stroke();
+    }
+  }
+  if (v8m.event) {
+    let [ex, ey] = toMini(v8m.event.x, v8m.event.z);
+    const ed = Math.hypot(ex - R, ey - R);
+    if (ed > R - 12) { ex = R + (ex - R) / ed * (R - 12); ey = R + (ey - R) / ed * (R - 12); }
+    g.strokeStyle = '#ffd740'; g.lineWidth = 2.5;
+    g.beginPath(); g.arc(ex, ey, 6 + Math.sin(G.time * 6) * 2, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#ff6f00'; g.beginPath(); g.arc(ex, ey, 3.5, 0, Math.PI * 2); g.fill();
+  }
   // checkpoint or pin
   const tgt = activeCheckpoint() || G.jobTarget || G.pin;
   if (tgt) {
@@ -136,9 +156,24 @@ export function drawBigMap() {
   g.fillStyle = '#ffeb3b'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 4); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore();
   g.font = 'bold 16px sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3;
   const label = (t, x, z) => { const [a, b] = worldToMap(x, z); g.strokeText(t, a, b); g.fillText(t, a, b); };
-  label('Rush Town', -50, 20); label('Downtown', -10, 175); label('Fun Fair', 150, 415); label('Pine Forest', -300, -250); label('Mount Rush', 130, -150); label('Sunny Beach', -60, 520); label('Palm Isle', 840, 40); label('Airport', -415, -200); if (POI.dealer) label('Car Dealer', POI.dealer.x, POI.dealer.z + 14); label('Big Red Bridge', 610, 100);
-  const sc = starCount();
-  $('map-stats').textContent = `🌟 Hidden stars: ${sc.got}/${sc.total}  ·  🔥 Jumps: ${G.save.stunts.length}/6  ·  💵 $${Math.round(G.money).toLocaleString('en-US')}`;
+  // v8: draw unopened treasure chests & active live event on Big Map
+  const v8b = v8MapData();
+  for (const ch of v8b.chests) {
+    if (ch.opened) continue;
+    const [cx, cy] = worldToMap(ch.x, ch.z);
+    g.fillStyle = '#ffd54f'; g.strokeStyle = '#5d4037'; g.lineWidth = 2;
+    g.beginPath(); g.arc(cx, cy, 5, 0, Math.PI * 2); g.fill(); g.stroke();
+  }
+  if (v8b.event) {
+    const [ex, ey] = worldToMap(v8b.event.x, v8b.event.z);
+    g.strokeStyle = '#ffd740'; g.lineWidth = 4;
+    g.beginPath(); g.arc(ex, ey, 14, 0, Math.PI * 2); g.stroke();
+    g.font = '18px sans-serif'; g.fillText('⚡', ex, ey);
+  }
+  g.font = 'bold 16px sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3;
+  label('Rush Town', -50, 20); label('Downtown', -10, 175); label('Fun Fair', 150, 415); label('Pine Forest', -300, -250); label('Mount Rush', 130, -150); label('Sunny Beach', -60, 520); label('Palm Isle', 840, 40); label('Airport', -415, -200); if (POI.dealer) label('Car Dealer', POI.dealer.x, POI.dealer.z + 14); if (POI.stuntPark) label('Stunt Park', POI.stuntPark.x, POI.stuntPark.z + 24); if (POI.lighthouse) label('Lighthouse Cove', POI.lighthouse.x, POI.lighthouse.z + 22); label('Big Red Bridge', 610, 100);
+  const sc = starCount(), cc = chestCount();
+  $('map-stats').textContent = `🌟 Stars: ${sc.got}/${sc.total}  ·  🪙 Chests: ${cc.got}/${cc.total}  ·  🔥 Jumps: ${G.save.stunts.length}/6  ·  💵 ${Math.round(G.money).toLocaleString('en-US')}`;
 }
 export function mapClickToWorld(ev) {
   const c = $('bigmap'), r = c.getBoundingClientRect();

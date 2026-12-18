@@ -1538,7 +1538,7 @@ export function updateWorld(dt, camPos, focus) {
   hemi.intensity = (0.35 + 0.85 * day) * (1 + gold * 0.32) * (1 - 0.2 * rn);
   sun.intensity *= 1 - 0.62 * rn;
   hemi.color.set(0xcfe6ff).lerp(tmpC.set(0xa6c4f0), gold); hemi.groundColor.set(0x6b7a4a).lerp(tmpC.set(0x7a6a48), gold);
-  const top = tmpC.setRGB(lerp(0.03, 0.3, day), lerp(0.05, 0.58, day), lerp(0.16, 0.88, day));
+  const top = tmpC.setRGB(lerp(0.03, 0.24, day), lerp(0.05, 0.52, day), lerp(0.16, 0.86, day));
   sky.material.uniforms.top.value.copy(top); if (rn) sky.material.uniforms.top.value.lerp(RAIN_TOP.copy(top).multiplyScalar(0.5).add(tmpC.setRGB(0.12, 0.14, 0.17)), rn);
   const hor = new THREE.Color().setRGB(lerp(0.08, 0.8, day), lerp(0.1, 0.87, day), lerp(0.22, 0.93, day)).lerp(new THREE.Color(1, 0.72, 0.5), dusk * 0.6).lerp(tmpC.set(1, 0.7, 0.42), gold * 0.55);
   if (rn) hor.lerp(tmpC.setRGB(0.5, 0.54, 0.58).multiplyScalar(0.55 + 0.45 * day), rn * 0.85);
@@ -1548,7 +1548,7 @@ export function updateWorld(dt, camPos, focus) {
   sky.material.uniforms.sunCol.value.setRGB(1, lerp(0.95, 0.7, dusk), lerp(0.8, 0.5, dusk)).multiplyScalar(sd.y > -0.05 ? 1 - 0.85 * rn : 0);
   G.scene.fog.color.copy(hor);
   { const fg = G.scene.fog; if (rn === 0) { fogN0 = fg.near; fogF0 = fg.far; } else { fg.near = fogN0 * (1 - 0.45 * rn); fg.far = fogF0 * (1 - 0.4 * rn); } }
-  stars.material.opacity = smooth(0.45, 0.9, G.night);
+  stars.material.opacity = smooth(0.45, 0.9, G.night) * (0.85 + 0.15 * Math.sin(G.time * 2.4));
   clouds.material.emissiveIntensity = (0.1 + 0.3 * day) * (1 - 0.7 * rn);
   clouds.material.color.setRGB(lerp(0.25, 1, day), lerp(0.27, 1, day), lerp(0.4, 1, day)).lerp(new THREE.Color(1, 0.75, 0.6), dusk * 0.5).lerp(tmpC.set(1, 0.84, 0.62), gold * 0.5);
   clouds.material.emissive.setRGB(1, lerp(1, 0.78, gold), lerp(1, 0.5, gold));
@@ -1559,7 +1559,7 @@ export function updateWorld(dt, camPos, focus) {
   lampsMesh.material.emissiveIntensity = lit * 1.6;
   water.material.color.setRGB(lerp(0.03, 0.1, day), lerp(0.12, 0.5, day), lerp(0.2, 0.66, day));
   water.material.userData.sky.value.copy(hor).lerp(top, 0.3); water.material.userData.day.value = day;
-  if (beam) { beam.material.opacity = lit * 0.22; beam.rotation.y = G.time * 0.8; }
+  if (beam) { beam.material.opacity = Math.max(lit * 0.28, gold * 0.15); beam.rotation.y = G.time * 0.85; }
   // traffic lights (only when they change)
   const phase = Math.floor(G.time * 4);
   if (phase !== lastPhase) {

@@ -294,6 +294,7 @@ export function makePerson(o = {}) {
     if (Math.random() < 0.25) b.box(0.62, 0.32, 0.38, 0, 0.82, 0, pick(['#e91e63', '#7e57c2', '#26a69a', '#ffb74d']));
     if (Math.random() < 0.2) b.box(0.12, 0.4, 0.3, 0.38, 1.0, 0, pick(['#6d4c41', '#ad1457', '#37474f']));
     if (Math.random() < 0.25) b.box(0.58, 0.08, 0.34, 0, 1.55, 0.005, pick(['#ffffff', '#ffeb3b', '#212121']));
+    if (Math.random() < 0.26) b.box(0.38, 0.44, 0.17, 0, 1.32, -0.24, pick(['#ff7043', '#29b6f6', '#66bb6a', '#ab47bc', '#ffca28', '#ef5350']));
     // v7.2: more looks: striped tees, hoodies, jackets, beanies, ponytails, scarves
     const lk = Math.random();
     if (lk < 0.18) for (let y = 1.1; y < 1.6; y += 0.16) b.box(0.585, 0.06, 0.335, 0, y, 0, '#ffffff');
